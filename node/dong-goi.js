@@ -711,7 +711,7 @@ async function main() {
 }
 
 function inKetQua(kq, pham) {
-  if (kq.soGian != null) console.log('  · ' + kq.soGian + ' thư mục gian hàng, mỗi cái một "đã xử lý" và một .keep');
+  if (kq.soGian != null) console.log('  · ' + (kq.soGian + 1) + ' thư mục gian hàng (' + kq.soGian + ' gian Shopee + TikTok Shop), mỗi cái một "đã xử lý" và một .keep');
   console.log('  · ' + (kq.nen === 'mac' ? BON_NUT_MAC.length + ' nút bấm .command lấy từ mac/ (kèm keodon-mac.sh, cai-dat-mac.js)' : BON_NUT.length + ' nút bấm lấy từ bat/'));
   if (kq.soCayNodeMac != null) console.log('  · ' + kq.soCayNodeMac + ' bản Node xách tay cho Mac (' + KIEN_TRUC_MAC.join(', ') + ' — có bản nào chép bản đó)');
   if (kq.soKyThang != null) console.log('  · cấu hình đầy đủ: web_app_url, chuoi_bi_mat, ' + kq.soKyThang + ' kỳ link_thang');
@@ -721,7 +721,7 @@ function inKetQua(kq, pham) {
     pham.forEach((x) => console.log('  · ' + x));
     return;
   }
-  console.log('TỰ KIỂM: SẠCH — không .xlsx, không mã nguồn, nhật ký rỗng, cấu hình đủ, 5 file .keep, 2 file hướng dẫn.');
+  console.log('TỰ KIỂM: SẠCH — không .xlsx, không mã nguồn, nhật ký rỗng, cấu hình đủ, ' + (kq.soGian != null ? kq.soGian + 1 : '?') + ' file .keep, 2 file hướng dẫn.');
   (kq.canhBao || []).forEach((c) => console.log('\nCHÚ Ý: ' + c));
 }
 
