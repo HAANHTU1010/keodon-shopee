@@ -12,7 +12,7 @@ Bạn không phải hiểu tool. Bạn chỉ cần thả file đúng chỗ rồi
 
 | Bấm vào đâu | Để làm gì |
 |---|---|
-| **`1_THA_FILE_XUAT\`** | Chỗ thả file xuất của sàn. Bên trong có **năm** thư mục gian hàng: bốn gian Shopee và `TikTok Shop` (máy cài từ gói cũ: thư mục `TikTok Shop` tự hiện ra sau lần bấm `4_CHAY_TOOL.bat` đầu tiên của bản mới) |
+| **`1_THA_FILE_XUAT\`** | Chỗ thả file xuất của sàn. Bên trong có **sáu** thư mục gian hàng: năm gian Shopee (từ bản 2.10.0 thêm `TikTắk_Shopee`) và `TikTok Shop` (máy cài từ gói cũ: thư mục mới tự hiện ra sau lần bấm `2_CAP_NHAT.bat` rồi `4_CHAY_TOOL.bat` đầu tiên của bản mới) |
 | **`Cấu hình\`** | Ruột của tool. **Bình thường không phải mở.** Cài đặt, mã và nhật ký nằm trong đó |
 | **Bốn file `.bat`** | Bốn cái nút. Bấm đúp là chạy |
 
@@ -57,7 +57,9 @@ Sau đó mọi thứ y hệt bản Windows: thả file vào đúng thư mục gi
 1. Trên Kênh Người Bán Shopee, vào **Đơn hàng → Chờ lấy hàng**, bấm **Xuất**, tải file về.
 2. Thả file vừa tải vào `1_THA_FILE_XUAT\` rồi vào **đúng thư mục gian hàng**. Tên thư mục **giống hệt tên sheet trên Google**:
 
-   `Shopee mall`   ·   `Offood`   ·   `Importmart`   ·   `Babyiu`
+   `Shopee mall`   ·   `Offood`   ·   `Importmart`   ·   `Babyiu`   ·   `TikTắk_Shopee`
+
+   Gian **`TikTắk_Shopee`** (từ bản 2.10.0) xuất file y như bốn gian kia, thả vào thư mục cùng tên. Sổ tháng nào chưa có sheet `TikTắk_Shopee` mà thả file vào đó thì tool **dừng, chưa ghi gì** và báo thiếu sheet. Lần đầu chạy gian này, mọi tên hàng đều tô vàng vì Mapping chưa có dòng nào của gian `TikTắk_Shopee` — điền Mapping như các gian khác.
 
 3. Bấm đúp **`4_CHAY_TOOL.bat`**. Đợi vài giây rồi đọc dòng tổng kết.
 
@@ -183,7 +185,7 @@ Bản thân tool **không đọc, không ghi, không gửi đi** một cột th�
 | `LỖI QUYỀN TRUY CẬP` | Sổ tháng chưa chia sẻ quyền **Chỉnh sửa** cho tài khoản chạy tool. Báo người phụ trách |
 | `… KHÔNG CÒN CÔNG THỨC NÀO` | Một cột công thức trong sổ bị xóa sạch. Làm đúng câu nó chỉ, tool chưa ghi gì |
 | `SỔ THÁNG KHÔNG ĐÚNG KHUÔN` | Sổ bị đổi tên cột hoặc mất sheet. Báo người phụ trách, đừng tự sửa |
-| `… file .xlsx đang nằm ngay gốc thư mục thả` | Bạn quên vào thư mục gian hàng. Chuyển file vào một trong bốn thư mục |
+| `… file .xlsx đang nằm ngay gốc thư mục thả` | Bạn quên vào thư mục gian hàng. Chuyển file vào một trong các thư mục gian hàng |
 | `Không tìm thấy sheet "orders"` | File thả vào không phải file xuất đơn hàng của Shopee |
 | `thiếu cột bắt buộc` | Shopee đổi tên cột. Báo người phụ trách, đừng tự sửa |
 

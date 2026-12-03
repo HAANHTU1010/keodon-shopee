@@ -532,13 +532,17 @@ function kiemGoi(dich) {
     } catch (e) { pham.push('CAU_HINH_VAN_HANH.json trong gói sai định dạng: ' + e.message); }
   }
 
-  // 4. C-5: đủ file giữ chỗ, mỗi thư mục gian hàng một cái. Từ Đợt 5 là NĂM thư mục:
-  //    bốn gian Shopee (khai ở `thu_muc_gian_hang`) + `TikTok Shop` (luồng riêng, xem `chay-tiktok.js`).
+  // 4. C-5: đủ file giữ chỗ, mỗi thư mục gian hàng một cái. Từ Đợt 5: các gian Shopee khai ở `thu_muc_gian_hang` + `TikTok Shop`
+  //    (luồng riêng, xem `chay-tiktok.js`). 2.10.0: thêm gian `TikTắk_Shopee` → SÁU thư mục — số cần lấy từ chính cấu hình trong gói,
+  //    và từng tên phải có mặt (không chỉ đếm).
   const thaGoc = path.join(dich, TEN_THA);
   if (!fs.existsSync(thaGoc)) pham.push('thiếu thư mục ' + TEN_THA);
   else {
     const gian = fs.readdirSync(thaGoc).filter((t) => fs.statSync(path.join(thaGoc, t)).isDirectory());
-    if (gian.length !== 5) pham.push('thư mục thả file có ' + gian.length + ' gian hàng, cần đúng 5 (4 gian Shopee + TikTok Shop)');
+    const dsShopee = Object.values((cfg && cfg.thu_muc_gian_hang) || {}).map((t) => String(t).normalize('NFC'));
+    const can = dsShopee.length + 1;
+    if (gian.length !== can) pham.push('thư mục thả file có ' + gian.length + ' gian hàng, cần đúng ' + can + ' (' + dsShopee.length + ' gian Shopee + TikTok Shop)');
+    dsShopee.forEach((t) => { if (gian.map((x) => x.normalize('NFC')).indexOf(t) < 0) pham.push('thiếu thư mục thả  ' + t); });
     if (gian.map((t) => t.normalize('NFC')).indexOf(TEN_THU_MUC_TIKTOK) < 0) pham.push('thiếu thư mục thả  ' + TEN_THU_MUC_TIKTOK);
     for (const g of gian) {
       if (!fs.existsSync(path.join(thaGoc, g, TEN_GIU_CHO))) {

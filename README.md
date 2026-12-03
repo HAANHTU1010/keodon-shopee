@@ -15,7 +15,8 @@ Mỗi ngày chủ shop xuất đơn hàng từ Shopee ra file `.xlsx`, thả và
 bấm một nút. Tool đọc file, ghép tên hàng trên sàn sang mã kho nội bộ, tính tiền và thuế, rồi **nối các
 dòng đó vào đúng file Google Sheet của tháng** — cùng cái sổ mà chủ shop vẫn gõ tay từ trước.
 
-Bốn gian hàng: Shopee mall, Offood, Importmart, Babyiu. Mỗi tháng một file Google Sheet riêng.
+Năm gian Shopee: Shopee mall, Offood, Importmart, Babyiu và — từ 2.10.0 — `TikTắk_Shopee` (gian TÙY CHỌN, mục 6.7). Mỗi tháng một
+file Google Sheet riêng.
 Từ 2.8.0 (Đợt 4) thêm gian **TikTok Shop**: đầu vào là báo cáo Tài chính "Sẽ thanh toán" của TikTok, ghi vào sheet `TikTok Shop`
 — xem mục 6.5.
 
@@ -155,6 +156,7 @@ Số bài lấy từ dòng tổng kết mỗi bộ tự in ra; chạy lại là 
 | `npm run test-dong-run` | `T-RUN-xx` | YC-38.3 dòng tổng kết RUN: RUN id giờ Việt Nam, Web App ghi nhật ký + trả số dòng CÓ và băm Mapping, thả lại cùng file ra cùng dòng |
 | `npm run test-tao-thang-moi-web` | `TM-W-xx` | YC-35 hành động `taoThangMoi` trên Web App giả, chạy trên file tháng 9 khuôn mới (bản sao → tháng 10) và tháng 8 thật (TM-01…TM-12); TM-W-19…22 phía máy trọn đường: nút 3 → `WebAppGoogleSheet.taoThangMoi` → Web App giả; bộ này GHIM múi giờ dự án (TM-W-25); TM-W-26…29 YC-43: dán vào ô gộp, đóng băng trước khi dọn, câu báo giữa chừng, bản sao kẹt B5; TM-W-30…32 YC-44/2.7.1: cột I chép nguyên văn khuôn + rà mọi công thức tool ghi, dừng ngay khi ô vừa ghi ra #ERROR!, hành động chỉ-đọc `coTaoThang`; TM-W-36…45 YC-62 (2.8.2): cờ mức sheet `B3:<tên>` + chạy tiếp đúng sheet kế, cờ lạ dọn lại từ đầu, thử lại khi Google ngắt lệnh (chờ 5/15/30 giây, tính lại thao tác, không xóa dòng lần hai, hết 4 lần → câu `GOOGLE_QUA_TAI`), không thử lại `CONG_THUC_HONG`, gom lệnh gỡ gộp/kéo công thức đếm trước–sau trên DEMO T9 và sổ T9 thật, bấm lại sau khi chết ngay sau deleteRows, thử lại ở B4 và B8 |
 | `npm run test-chuyen-huong` | `T-CH-xx` | 2.7.1 đường truyền: đi theo chuyển hướng tới 5 nấc, ghi đường đi từng nấc, 3xx hỏng/thân rỗng KHÔNG gọi là lỗi quyền; nút 3 mất đường trả lời thì đọc lại cờ rồi mới kết luận (mã thoát 6 khi Google vẫn chạy); T-CH-12 `DA_CHAY_XONG` mã 5 (YC-45); T-CH-14 tháng trên cờ O2 thay so đồng hồ (YC-46) |
+| `npm run test-gian-tiktak` | `TK-xx` | 2.10.0 gian `TikTắk_Shopee`: sổ chưa có sheet vẫn ghi bốn gian cũ; thả file gian mới mà sổ thiếu sheet → `SAI_HOP_DONG` 0 ô đổi; xuLy file xuất thật vào đúng sheet + Mapping gian mới; thư mục thả khi máy chưa khai khóa; nút 3 trên SỔ T12 THẬT → T1 (13/13 K, `Tổng xuất` O/P, dọn đơn TikTắk) — thiếu sổ T12 trong `00_DAU_VAO` thì phần nút 3 BỎ QUA |
 | `npm run test-tiktok` | `TT-xx` | Đợt 4 TikTok Shop trên file THẬT `00_DAU_VAO/TIKTOK` + sổ tháng 9 thật: bộ đọc (130/129, không ghi 7 + 1 treo, mã chuỗi 18, ngày, tự kiểm thành phần 130/130 + dừng khi lệch, đổi thứ tự cột), TT-58 luật tiền 19/9 (H = Σ quyết toán, I/J/K trống, đối chiếu cách ghi tay), đối chiếu tổng A/B/C, MỘT file + cột A = ngày chạy (D-87 bản sửa) + D-83 ba vế + câu 2B.11, nhận diện + thả nhầm sàn, ghi có gộp ô / cấu phần / Hệ số / thiếu Mapping / công thức / khuôn 17 cột, thả lại cùng file, 166 dòng tay không đổi, báo cáo B không ghi, TT-14 nút 4 trọn đường: Shopee y hệt khi có/không TikTok và TikTok hỏng không chặn Shopee |
 
 **Bộ test phải 0 hỏng ở MỌI múi giờ máy**, không riêng giờ Việt Nam. Thử lại trước khi push:
@@ -423,6 +425,20 @@ dòng đó là sinh ra ca mất đơn mà không ai biết — file đã đi kh�
 - **Cả hai gói nay có NĂM thư mục thả** (4 gian Shopee + `TikTok Shop`) — trước đây user phải bấm nút 4 một lần mới thấy thư mục TikTok (**DG-10**).
 - **Bộ test `test-mac`** chạy được ngay trên máy Windows nhờ `sh` của Git Bash: nó chạy THẬT bốn nút với một `node` giả, đọc màn hình và mã thoát.
   Máy không có `sh` thì bộ test nói "BỎ QUA", không giả vờ đạt.
+
+### 6.7. Gian `TikTắk_Shopee` (2.10.0, chủ dự án mở từ sổ T12 ngày 3/12/2026)
+
+- **Gian Shopee thứ năm, bố cục y hệt bốn gian cũ** (15 cột, Mã hàng M). Mã `SP_TIKTAK`, tên hiển thị = tên sheet = tên thư mục thả =
+  `TikTắk_Shopee` (NFC — chữ `ắ` gõ trên Mac có thể ra NFD, mọi chỗ so tên đều qua `chuanHoaChuoi`). Dòng Mapping mới mang gian `TikTắk_Shopee`.
+- **TÙY CHỌN (`tuyChon: true` trong `CaiDat.gs`)**: sổ tháng chưa có sheet đó (T8…T11, DEMO T9) vẫn chạy bốn gian kia — hợp đồng sổ
+  (`kiemHopDongFileThang_`) chỉ đòi sheet của gian tùy chọn khi lượt đó GHI vào nó; thả file gian mới vào sổ thiếu sheet → `SAI_HOP_DONG`
+  trước lệnh ghi đầu. Nút 3 coi sheet là gian hàng nếu sổ có (`SHEET_GIAN_HANG_TUY_CHON`, `dsGianHang`), không có thì im lặng bỏ qua.
+- **Thư mục thả**: bản mẫu khai `thu_muc_gian_hang.SP_TIKTAK`, nút 2 tự gộp khóa con thiếu vào cấu hình máy. Máy chưa gộp thì
+  `NguonThuMucTheoShop.tenCua` lấy TÊN SHEET của gian tùy chọn làm tên thư mục (không mọc thư mục `SP_TIKTAK`).
+- **`Tổng xuất` đọc bố cục theo TIÊU ĐỀ dòng 3** (`boCucTongXuat`): cột `Tiền xuất` = cột đầu từ O có chữ "Tiền xuất", cột sàn = I tới
+  ngay trước nó. Sổ T12 thật chèn tay cột O "TikTak SP" → `Tiền xuất` sang P; 2.9.1 gõ cứng O nên sẽ ghi đè cột TikTak bằng H×G (TK-11
+  đối chứng âm). Tiêu đề không chứa tên sheet thì tra `BI_DANH_TIEU_DE_TX` (`TikTak SP` ↔ `TikTắk_Shopee`). H = SUM(I:<cột sàn cuối>) —
+  sổ T12 tay còn `SUM(I:N)` (bỏ sót TikTắk khi trừ tồn), nút 3 tháng sau tự ghi đúng.
 
 ---
 

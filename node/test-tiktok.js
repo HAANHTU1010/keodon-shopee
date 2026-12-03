@@ -501,7 +501,7 @@ function soKhac(a, b) { return [...new Set(Object.keys(a).concat(Object.keys(b))
       const vh = dungVh(X.sim, tc);
       const truoc = JSON.stringify([fs.readdirSync(path.join(vh.tha, 'TikTok Shop')), fs.readdirSync(path.join(vh.tha, 'Shopee mall'))]);
       let e = null;
-      try { Mod.soatThaNhamSan({ lop, cv: vh.cv, cfg, thuMucShopee: (g) => path.join(vh.tha, vh.cv.thu_muc_gian_hang[g]) }); } catch (x) { e = x; }
+      try { Mod.soatThaNhamSan({ lop, cv: vh.cv, cfg, thuMucShopee: (g) => path.join(vh.tha, vh.cv.thu_muc_gian_hang[g] || cfg.gianHang[g].sheet) }); } catch (x) { e = x; }
       const sau = JSON.stringify([fs.readdirSync(path.join(vh.tha, 'TikTok Shop')), fs.readdirSync(path.join(vh.tha, 'Shopee mall'))]);
       X.sim.thaoGo();
       return { e, yNguyen: truoc === sau, goi: X.sim.nhatKyGoi.length };

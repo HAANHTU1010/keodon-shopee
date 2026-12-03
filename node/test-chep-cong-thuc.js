@@ -771,7 +771,7 @@ test('T-CT-07', 'sheet thiếu tiêu đề M/N/O (cột Note sẽ tự dò rơi 
 
   // ĐỐI CHỨNG ÂM: gỡ lời gọi kiểm khuôn khỏi hành động `ghi` → cùng thế cờ đó KHÔNG còn ra SAI_HOP_DONG
   // (rơi xuống hàng rào cột cấm), tức phép chấm trên thật sự phụ thuộc vào YC-38.1.
-  const MOC = 'kiemHopDongFileThang_(ss, cfg);                     // YC-38.1';
+  const MOC = 'kiemHopDongFileThang_(ss, cfg, lenh.map(function (l) { return l.tenSheet; }));   // YC-38.1';
   bang(fs.readFileSync(path.join(SRC, 'ShellAppsScript.gs'), 'utf8').split(MOC).length, 2, 'mốc gỡ phải có đúng 1 chỗ');
   return phaiLech(() => {
     const s3 = dungSim({

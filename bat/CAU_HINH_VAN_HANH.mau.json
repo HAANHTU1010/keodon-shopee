@@ -1,7 +1,7 @@
 {
   "_doc": "CẤU HÌNH CHO NGƯỜI VẬN HÀNH. Sửa bằng Notepad, giữ nguyên dấu ngoặc kép và dấu phẩy. File này KHÔNG chứa thông tin khách hàng. Tool ghi thẳng lên Google Sheet của tháng theo NGÀY CHẠY; máy này không giữ file .xlsx nào của tháng. File này CHỨA CHUỖI BÍ MẬT và LINK CÁC FILE THÁNG — tức là đường vào sổ tiền: đừng chụp màn hình gửi đi, đừng chép sang máy khác, đừng đồng bộ thư mục này lên đám mây. Gói giao cho bạn đã điền sẵn, bình thường không phải sửa gì.",
 
-  "_thu_muc_tha_file": "Thư mục để user thả file xuất Shopee. Nằm ngay cạnh ba file .bat. Bên trong là bốn thư mục gian hàng, mỗi thư mục có một thư mục con 'đã xử lý' — tool tự chuyển file vào đó sau khi kéo xong.",
+  "_thu_muc_tha_file": "Thư mục để user thả file xuất Shopee. Nằm ngay cạnh ba file .bat. Bên trong là năm thư mục gian hàng Shopee (từ bản 2.10.0 có thêm TikTắk_Shopee) và thư mục TikTok Shop, mỗi thư mục có một thư mục con 'đã xử lý' — tool tự chuyển file vào đó sau khi kéo xong.",
   "thu_muc_tha_file": "1_THA_FILE_XUAT",
 
   "_thu_muc_gian_hang": "MÃ GIAN HÀNG (tool dùng, không đổi) → TÊN THƯ MỤC trên đĩa (user nhìn thấy). Tên thư mục đặt đúng tên sheet trên Google Sheet để khỏi phải nhớ ánh xạ. Đổi tên thư mục thì phải sửa đúng dòng ở đây, nếu không tool báo 'thư mục KHÔNG PHẢI tên gian hàng' và không đọc file trong đó.",
@@ -9,7 +9,8 @@
     "SP_MALL": "Shopee mall",
     "SP_OFFOOD": "Offood",
     "SP_IMPORT": "Importmart",
-    "SP_BABYIU": "Babyiu"
+    "SP_BABYIU": "Babyiu",
+    "SP_TIKTAK": "TikTắk_Shopee"
   },
 
   "_ten_thu_muc_da_xu_ly": "Tên thư mục con nằm TRONG từng thư mục gian hàng, nơi tool chuyển file xuất vào sau khi đã kéo đơn xong. File chỉ rời thư mục thả KHI DỮ LIỆU ĐÃ VÀO ĐÍCH — chạy hỏng thì file nằm nguyên chỗ cũ để bấm lại.",

@@ -593,7 +593,7 @@ function tinhLai(anh, lop) {
   // 2) sheet gian hàng: dòng tổng H3..L3 và cột "Còn Nợ"; đồng thời gom số lượng xuất theo mã.
   const xuat = {};
   const tongGH = {};
-  for (const ten of GIAN_HANG.concat([S_TIK, S_TIKS])) {
+  for (const ten of GIAN_HANG.concat(T.sheetGianTuyChon(anh), [S_TIK, S_TIKS])) {   // 2.10.0: + gian tùy chọn (`TikTắk_Shopee`) mà sổ có
     const s = ss(ten);
     if (!s) continue;
     const laTik = ten === S_TIK;
@@ -683,7 +683,7 @@ function tinhLai(anh, lop) {
     const khoaCua = (ten) => (U.chuanHoaChuoi(ten) === U.chuanHoaChuoi(S_DN) ? T.DON_NGOAI.cotTenVietTat : 'D');
     for (let r = 4; r <= n; r++) {
       const ma = U.chuanHoaChuoi(val(sTX, r, chiSoCot('E')) != null ? val(sTX, r, chiSoCot('E')) : gt(sTX, r, chiSoCot('E')));
-      for (const ch of T.COT_TONG_XUAT) {
+      for (const ch of T.boCucTongXuat(sTX).cotSan) {   // 2.10.0: cột sàn theo tiêu đề (sổ T12: I..O)
         const f = (sTX.congThuc[r - 1] || [])[chiSoCot(ch) - 1];
         if (!f || f === '(công thức)') continue;
         if (/#REF!/i.test(f)) { loiTX = '#REF!'; soCT++; continue; }

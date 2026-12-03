@@ -221,6 +221,12 @@ var TaoThangMoi = (function () {
   }
 
   var SHEET_GIAN_HANG = ['Shopee mall', 'Offood', 'Importmart', 'Babyiu'];
+  /**
+   * 2.10.0 (chủ dự án 3/12): gian Shopee thứ năm mở từ sổ T12 — sheet `TikTắk_Shopee`, bố cục y hệt bốn gian trên (15 cột, Mã hàng M).
+   * TÙY CHỌN: sổ có sheet này thì dọn + khuôn như gian hàng; sổ cũ (T8…T11, DEMO T9) không có thì bỏ qua, KHÔNG cảnh báo.
+   * Tên so theo `chuanHoaChuoi` (NFC, không phân biệt hoa thường) — xem `sheetGianTuyChon`.
+   */
+  var SHEET_GIAN_HANG_TUY_CHON = ['TikTắk_Shopee'];
   var SHEET_DON_NGOAI = 'Đơn ngoài';
   var SHEET_TIKTOK = 'Tiktok';
   var SHEET_TIKTOK_SHOP = 'TikTok Shop';
@@ -247,7 +253,14 @@ var TaoThangMoi = (function () {
    * dưới đáy vùng không được trừ tồn), rồi tới tháng vùng nằm trọn trong khối xóa thì `#REF!` (sổ T10: `Importmart` còn `$4:$31`).
    */
   var SHEET_TONG_XUAT = 'Tổng xuất';
+  /** Bố cục `Tổng xuất` tới sổ T11: sàn I..N, `Tiền xuất` ở O. Từ sổ T12 có thể thêm cột sàn — đọc thật bằng `boCucTongXuat`. */
   var COT_TONG_XUAT = ['I', 'J', 'K', 'L', 'M', 'N'];
+  /**
+   * Tiêu đề dòng 3 của `Tổng xuất` không giống tên sheet đơn (khopTieuDeSheet không bắt được) → sheet đích. Khóa đã `chuanHoaChuoi`.
+   * Sổ T12 thật: cột O "TikTak SP" ↔ sheet `TikTắk_Shopee`.
+   */
+  var BI_DANH_TIEU_DE_TX = { 'tiktak sp': 'TikTắk_Shopee', 'tiktắk sp': 'TikTắk_Shopee', 'tiktak': 'TikTắk_Shopee', 'tiktắk': 'TikTắk_Shopee',
+    'tiktak shopee': 'TikTắk_Shopee', 'tiktắk shopee': 'TikTắk_Shopee', 'tiktắk_shopee': 'TikTắk_Shopee', 'tiktak_shopee': 'TikTắk_Shopee' };
   /** YC-63 việc 3 — sổ quỹ chạy liên tục qua các tháng (không dọn): chỉ đổi dòng bắt đầu của ô tổng chi phí ở dòng 4. */
   var SHEET_THU_CHI_B = 'THU CHI B';
   /** `THU CHI B`!H4 (tổng dư quỹ), I4, J4 (số dư BIDV cộng dồn) — TUYỆT ĐỐI không đụng, dù công thức có dạng nào. */
@@ -278,6 +291,18 @@ var TaoThangMoi = (function () {
     return !!(row && row[c - 1]);
   }
   function sheet(anh, ten) { return (anh && anh.sheets && anh.sheets[ten]) || null; }
+  /** Tên THẬT (trong ảnh chụp) của các gian tùy chọn mà sổ có — so `chuanHoaChuoi`, giữ thứ tự `SHEET_GIAN_HANG_TUY_CHON`. */
+  function sheetGianTuyChon(anh) {
+    var co = Object.keys((anh && anh.sheets) || {});
+    var ra = [];
+    SHEET_GIAN_HANG_TUY_CHON.forEach(function (t) {
+      var k = Utils.chuanHoaChuoi(t);
+      co.forEach(function (x) { if (Utils.chuanHoaChuoi(x) === k && ra.indexOf(x) < 0) ra.push(x); });
+    });
+    return ra;
+  }
+  /** Bốn gian Shopee cố định + gian tùy chọn mà sổ có (2.10.0). */
+  function dsGianHang(anh) { return SHEET_GIAN_HANG.concat(sheetGianTuyChon(anh)); }
   function soDong(ss) { return Math.max(ss.soDong || 0, ss.giaTri ? ss.giaTri.length : 0); }
 
   /** Số → number; chuỗi số → number; còn lại → null. Dùng cho mọi phép so tiền. */
@@ -537,7 +562,7 @@ var TaoThangMoi = (function () {
       lop2.push({ ma: 'R-1', ten: '`Tổng nhập` không có dòng nào mới', dat: qNhap.soO === 0, chiTiet: qNhap.soO + ' ô ' + qNhap.viTri.join(' ') });
 
       var lechGH = [];
-      SHEET_GIAN_HANG.concat([SHEET_TIKTOK_SHOP]).forEach(function (t) {
+      dsGianHang(anhMoi).concat([SHEET_TIKTOK_SHOP]).forEach(function (t) {
         var bc = t === SHEET_TIKTOK_SHOP && khuonTS ? khuonTS.boCuc : BO_CUC.CHUAN;
         var q = quetDuLieu(sheet(anhMoi, t), 4, C('A'), DAY_VUNG, C(bc.cotCuoiDon), 5, cu(t));
         banSao += q.soOBanSao;
@@ -975,15 +1000,39 @@ var TaoThangMoi = (function () {
   function laThongTinShop(t) { return String(t || '').trim() === SHEET_THONG_TIN_SHOP; }
   /** Sheet có khối đơn bị XÓA HẲN DÒNG ở B3 — đích hợp lệ của `Tổng xuất`!I..N. */
   function laSheetDon(t) {
-    return SHEET_GIAN_HANG.concat([SHEET_TIKTOK_SHOP, SHEET_DON_NGOAI, SHEET_TIKTOK]).some(function (x) {
+    return SHEET_GIAN_HANG.concat(SHEET_GIAN_HANG_TUY_CHON, [SHEET_TIKTOK_SHOP, SHEET_DON_NGOAI, SHEET_TIKTOK]).some(function (x) {
       return Utils.chuanHoaChuoi(x) === Utils.chuanHoaChuoi(t);
     });
   }
-  /** Tiêu đề dòng 3 của `Tổng xuất` là tên rút gọn của sheet: `Mall` ↔ `Shopee mall`, `Tiktok` ↔ `TikTok Shop`, `Offood` ↔ `Offood`. */
+  /**
+   * Tiêu đề dòng 3 của `Tổng xuất` là tên rút gọn của sheet: `Mall` ↔ `Shopee mall`, `Tiktok` ↔ `TikTok Shop`, `Offood` ↔ `Offood`.
+   * 2.10.0: thêm bí danh (`BI_DANH_TIEU_DE_TX`) cho tiêu đề không chứa tên sheet — `TikTak SP` ↔ `TikTắk_Shopee`.
+   */
   function khopTieuDeSheet(tieuDe, tenSheet) {
     var h = Utils.chuanHoaChuoi(tieuDe), s = Utils.chuanHoaChuoi(tenSheet);
     if (!h) return false;
+    var bd = BI_DANH_TIEU_DE_TX[h];
+    if (bd) return Utils.chuanHoaChuoi(bd) === s;
     return s === h || (' ' + s + ' ').indexOf(' ' + h + ' ') >= 0;
+  }
+
+  /**
+   * 2.10.0 — bố cục `Tổng xuất` đọc theo TIÊU ĐỀ dòng 3, không gõ cứng chữ cái. Sổ tới T11: sàn I..N, `Tiền xuất` O. Sổ T12 thật chèn cột
+   * O "TikTak SP" → `Tiền xuất` dời sang P. Luật: cột `Tiền xuất` = cột đầu tiên từ O trở đi có tiêu đề "Tiền xuất"; các cột sàn = I tới
+   * ngay trước nó. Không thấy tiêu đề đó (sổ giả lập, sổ cũ chưa có chữ) → bố cục cũ I..N + O.
+   * @returns {{cotSan:string[], cotTien:string}}
+   */
+  function boCucTongXuat(ss) {
+    if (ss) {
+      for (var c = C('O'); c <= C('Z'); c++) {
+        if (Utils.chuanHoaChuoi(tinh(ss, 3, c)) === 'tiền xuất') {
+          var san = [];
+          for (var c2 = C('I'); c2 < c; c2++) san.push(L(c2));
+          return { cotSan: san, cotTien: L(c) };
+        }
+      }
+    }
+    return { cotSan: COT_TONG_XUAT.slice(), cotTien: 'O' };
   }
 
   /**
@@ -1014,9 +1063,11 @@ var TaoThangMoi = (function () {
 
   /**
    * 2.9.0 — bước B3b, `Tổng xuất` theo KHUÔN CHUẨN (ghi SAU B3: B3 xóa dòng sheet đơn làm Google co/`#REF!` vùng ở đây, rồi nới lưới làm giãn).
-   * Dòng 4 → dòng cuối danh mục của `Tổng xuất` (D/E có giá trị, hoặc H..O có công thức): H = SUM(I:N) dòng đó; I..N = SUMIF tới đúng sheet
-   * đơn của cột — sheet chọn theo TIÊU ĐỀ dòng 3 (`Mall` ↔ `Shopee mall`, `Tiktok` ↔ `TikTok Shop`…); có hai sheet cùng khớp (`TikTok Shop`
-   * và `Tiktok` cũ) thì theo sheet mà công thức ở sổ THÁNG CŨ (không bao giờ bị sửa) đang trỏ; O = H × G. Ô `O2` = SUM(O4:O2003).
+   * Dòng 4 → dòng cuối danh mục của `Tổng xuất` (D/E có giá trị, hoặc H..`Tiền xuất` có công thức): H = SUM(cột sàn đầu:cột sàn cuối) dòng
+   * đó; mỗi cột sàn = SUMIF tới đúng sheet đơn của cột — sheet chọn theo TIÊU ĐỀ dòng 3 (`Mall` ↔ `Shopee mall`, `Tiktok` ↔ `TikTok Shop`,
+   * `TikTak SP` ↔ `TikTắk_Shopee`…); có hai sheet cùng khớp (`TikTok Shop` và `Tiktok` cũ) thì theo sheet mà công thức ở sổ THÁNG CŨ (không
+   * bao giờ bị sửa) đang trỏ; `Tiền xuất` = H × G, ô dòng 2 của nó = SUM(…4:…2003). 2.10.0: cột sàn / `Tiền xuất` đọc theo `boCucTongXuat`
+   * (sổ tới T11: I..N + O; sổ T12: I..O + P) — tới 2.9.1 gõ cứng O nên sẽ ghi đè cột "TikTak SP" của sổ T12 bằng H × G.
    * Cột mã hàng / số lượng của sheet đích lấy theo bố cục (`TikTok Shop` đọc tiêu đề dòng 2). Tiêu đề không khớp sheet đơn nào → cột đó
    * GIỮ NGUYÊN (ngoài khuôn), có cảnh báo — phép kiểm trước B1 vẫn soát nó.
    * Không cần đọc công thức của vỏ nên lượt chạy tiếp sau khi B3 đã làm `#REF!` vẫn ra y hệt (YC-63 việc 2a).
@@ -1026,14 +1077,17 @@ var TaoThangMoi = (function () {
     var ssMoi = sheet(anhMoi, SHEET_TONG_XUAT), ssCu = sheet(anhCu, SHEET_TONG_XUAT);
     var kq = { coSheet: !!ssMoi, thaoTac: [], la: [], soLa: 0, dongCuoi: 0, soO: 0, layTuCu: 0, boQua: 0, o: {}, oTong: [] };
     if (!ssMoi) return kq;
+    var bcTX = boCucTongXuat(ssMoi);
+    kq.cotSan = bcTX.cotSan;
+    kq.cotTien = bcTX.cotTien;
     var het = Math.min(soDong(ssMoi), DAY_VUNG);
     for (var r = 4; r <= het; r++) {
       if (!Utils.laRong(o(ssMoi, r, C('D'))) || !Utils.laRong(o(ssMoi, r, C('E')))) { kq.dongCuoi = r; continue; }
-      for (var c = C('H'); c <= C('O'); c++) if (ct(ssMoi, r, c) != null) { kq.dongCuoi = r; break; }
+      for (var c = C('H'); c <= C(bcTX.cotTien); c++) if (ct(ssMoi, r, c) != null) { kq.dongCuoi = r; break; }
     }
     if (kq.dongCuoi < 4) return kq;
-    var ds = [{ chu: 'H', text: 'SUM(I4:N4)' }];
-    COT_TONG_XUAT.forEach(function (chu) {
+    var ds = [{ chu: 'H', text: 'SUM(I4:' + bcTX.cotSan[bcTX.cotSan.length - 1] + '4)' }];
+    bcTX.cotSan.forEach(function (chu) {
       var c = C(chu), tieuDe = tinh(ssMoi, 3, c);
       var ung = (anhMoi.tenSheet || []).filter(function (t) { return laSheetDon(t) && khopTieuDeSheet(tieuDe, t); });
       var chon = ung.length === 1 ? ung[0] : null;
@@ -1055,10 +1109,11 @@ var TaoThangMoi = (function () {
       for (var r2 = 4; r2 <= kq.dongCuoi; r2++) kq.o[chu + r2] = true;
       kq.soO += kq.dongCuoi - 3;
     });
-    ds.push({ chu: 'O', text: 'H4*G4' });
+    var cT = bcTX.cotTien;
+    ds.push({ chu: cT, text: 'H4*G4' });
     kq.thaoTac.push(opKhuon(SHEET_TONG_XUAT, 4, kq.dongCuoi, ds));
-    kq.thaoTac.push({ loai: 'GHI_CT', sheet: SHEET_TONG_XUAT, r: 2, c: C('O'), text: 'SUM(O4:O' + DONG_KEO_CT + ')', mang: false });
-    kq.oTong.push({ sheet: SHEET_TONG_XUAT, r: 2, c: C('O') });
+    kq.thaoTac.push({ loai: 'GHI_CT', sheet: SHEET_TONG_XUAT, r: 2, c: C(cT), text: 'SUM(' + cT + '4:' + cT + DONG_KEO_CT + ')', mang: false });
+    kq.oTong.push({ sheet: SHEET_TONG_XUAT, r: 2, c: C(cT) });
     return kq;
   }
 
@@ -1495,7 +1550,7 @@ var TaoThangMoi = (function () {
           'dòng trống của sheet này để tháng sau tool lấy mẫu ở đó.');
       }
     }
-    SHEET_GIAN_HANG.concat([SHEET_TIKTOK_SHOP]).forEach(function (t) {
+    dsGianHang(anhMoi).concat([SHEET_TIKTOK_SHOP]).forEach(function (t) {
       var ss = sheet(anhMoi, t);
       var laTS = t === SHEET_TIKTOK_SHOP;
       if (!ss) { if (!laTS) kq.canhBao.push('Vỏ tháng mới không có sheet `' + t + '` → bỏ qua.'); return; }
@@ -1574,7 +1629,7 @@ var TaoThangMoi = (function () {
     // ---- B3b: `Tổng xuất` theo KHUÔN CHUẨN (2.9.0) + dòng bắt đầu chi phí `THU CHI B` (YC-63) — và KIỂM TRƯỚC B1 mọi tham chiếu sẽ vỡ ----
     // Khuôn không đọc công thức của vỏ, nên lượt chạy tiếp sau khi B3 lượt trước đã co / #REF! `Tổng xuất` vẫn ra y hệt.
     var tx = thaoTacTongXuat(anhMoi, anhCu);
-    kq.doc.tongXuat = { coSheet: tx.coSheet, dongCuoi: tx.dongCuoi, soO: tx.soO, layTuCu: 0, boQua: 0 };
+    kq.doc.tongXuat = { coSheet: tx.coSheet, dongCuoi: tx.dongCuoi, soO: tx.soO, layTuCu: 0, boQua: 0, cotSan: tx.cotSan || null, cotTien: tx.cotTien || null };
     // Chỉ số bước sẽ chạy tiếp (null = mọi bước đã xong, chỉ chạy lại tự kiểm) → bước nào còn phải chạy.
     var iTu = kq.tuBuoc ? THU_TU_BUOC.indexOf(kq.tuBuoc) : THU_TU_BUOC.length;
     var conBuoc = function (ma) { return iTu >= 0 && iTu <= THU_TU_BUOC.indexOf(ma); };
@@ -1727,7 +1782,7 @@ var TaoThangMoi = (function () {
     // K-6 — mọi dòng tổng ra SỐ, không lỗi, không rỗng
     var oCanKiem = [];
     ['Shopee mall'].forEach(function (t) { oCanKiem.push([t, 3, 'H'], [t, 3, 'L']); });
-    ['Offood', 'Importmart', 'Babyiu'].forEach(function (t) { oCanKiem.push([t, 3, 'L']); });
+    ['Offood', 'Importmart', 'Babyiu'].concat(sheetGianTuyChon(anhSau)).forEach(function (t) { oCanKiem.push([t, 3, 'L']); });
     oCanKiem.push([SHEET_DON_NGOAI, 3, 'L'], [SHEET_DON_NGOAI, 3, 'M'], [SHEET_TIKTOK, 3, 'K'],
       [SHEET_NHAP, 2, 'I'], [SHEET_TON_KHO, 1, 'K']);
     if (sheet(anhSau, SHEET_TIKTOK_SHOP)) oCanKiem.push([SHEET_TIKTOK_SHOP, 3, 'L']);
@@ -1816,8 +1871,10 @@ var TaoThangMoi = (function () {
       them('K-11', '`Tổng xuất`!I..N trỏ vùng $4:$' + DONG_KEO_CT + ', không #REF!', true, 'không có sheet `' + SHEET_TONG_XUAT + '` — không áp dụng');
     } else {
       var lech11 = [], soLech11 = 0, dat11 = 0, het11 = Math.max((ke.doc.tongXuat && ke.doc.tongXuat.dongCuoi) || 0, 4);
+      // 2.10.0: cột sàn theo bố cục đã lập kế hoạch (sổ T12: I..O); không có thì đọc lại tiêu đề của sổ sau khi chạy.
+      var cotSan11 = (ke.doc.tongXuat && ke.doc.tongXuat.cotSan) || boCucTongXuat(ssTX).cotSan;
       for (var r11 = 4; r11 <= het11; r11++) {
-        COT_TONG_XUAT.forEach(function (chu) {
+        cotSan11.forEach(function (chu) {
           var f = ct(ssTX, r11, C(chu)), v = tinh(ssTX, r11, C(chu));
           if (f == null) {
             if (ke.doc.tongXuat && ke.doc.tongXuat.soO && laLoi(v)) { soLech11++; if (lech11.length < 5) lech11.push(chu + r11 + '=' + v); }
@@ -1892,6 +1949,11 @@ var TaoThangMoi = (function () {
     SHEET_TONG_XUAT: SHEET_TONG_XUAT,
     SHEET_THU_CHI_B: SHEET_THU_CHI_B,
     COT_TONG_XUAT: COT_TONG_XUAT,
+    boCucTongXuat: boCucTongXuat,
+    SHEET_GIAN_HANG_TUY_CHON: SHEET_GIAN_HANG_TUY_CHON,
+    sheetGianTuyChon: sheetGianTuyChon,
+    dsGianHang: dsGianHang,
+    khopTieuDeSheet: khopTieuDeSheet,
     docSumifTongXuat: docSumifTongXuat,
     vietLaiVungTongXuat: vietLaiVungTongXuat,
     kiemThamChieuSeVo: kiemThamChieuSeVo,
@@ -1930,4 +1992,4 @@ var TaoThangMoi = (function () {
   };
 })();
 
-var VAN_TAY_TAOTHANGMOI = '61652ecf';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay
+var VAN_TAY_TAOTHANGMOI = '052e3339';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay

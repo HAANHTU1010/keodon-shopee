@@ -58,7 +58,11 @@ var CaiDat = (function () {
         SP_MALL:   { ten: 'Shopee mall', sheet: 'Shopee mall' },
         SP_OFFOOD: { ten: 'Shopee O',    sheet: 'Offood' },
         SP_IMPORT: { ten: 'Importmart',  sheet: 'Importmart' },
-        SP_BABYIU: { ten: 'Babyiu',      sheet: 'Babyiu' }
+        SP_BABYIU: { ten: 'Babyiu',      sheet: 'Babyiu' },
+        // 2.10.0 (chủ dự án 3/12): gian Shopee thứ năm, sheet mở từ sổ T12, bố cục y hệt bốn gian trên. `tuyChon`: sổ tháng chưa có
+        // sheet này thì bốn gian kia vẫn chạy như cũ (hợp đồng sổ chỉ đòi sheet khi lượt đó ghi vào nó). Tên hiển thị = tên sheet =
+        // tên thư mục thả, và là chữ ghi ở cột "Gian hàng" của dòng Mapping mới.
+        SP_TIKTAK: { ten: 'TikTắk_Shopee', sheet: 'TikTắk_Shopee', tuyChon: true }
       },
 
       /** Bố cục sheet gian hàng — đo trên file thật, giống hệt nhau ở cả 4 sheet (Context 4.1). */
@@ -155,4 +159,4 @@ var CaiDat = (function () {
   return { cauHinhMacDinh: cauHinhMacDinh };
 })();
 
-var VAN_TAY_CAIDAT = '57fd71f2';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay
+var VAN_TAY_CAIDAT = '6456b191';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay

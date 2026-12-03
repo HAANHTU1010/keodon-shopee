@@ -154,8 +154,8 @@ function loiCuaCaDung(x, canNeu) {
 }
 
 /** Gỡ trọn phần thân `kiemHopDongFileThang_` → hàm không kiểm gì (bản trước YC-38.1). */
-const GO_KIEM = () => sua('function kiemHopDongFileThang_(ss, cfg) {\n  var lech = [];',
-  'function kiemHopDongFileThang_(ss, cfg) {\n  return;\n  var lech = [];');
+const GO_KIEM = () => sua('function kiemHopDongFileThang_(ss, cfg, sheetSapGhi) {\n  var lech = [];',
+  'function kiemHopDongFileThang_(ss, cfg, sheetSapGhi) {\n  return;\n  var lech = [];');
 
 // ====================================================================================================
 
@@ -293,7 +293,7 @@ test('T-HD-11', 'đường chạy hằng ngày `xuLy` cũng kiểm khuôn TRƯ�
   dung(!x.sim.nhatKyDoc.some((d) => d.sheet === 'Shopee mall' && d.dong1 >= 4), 'không được đọc vùng đơn trước khi kiểm khuôn');
   return doiChungAm(() => {
     const y = chayGhi(Object.assign({
-      suaNguon: sua('  // ---- (0) YC-38.1: file tháng còn đúng khuôn không. Chỉ đọc; lệch là dừng khi chưa ghi gì. ----\n  kiemHopDongFileThang_(ss, cfg);',
+      suaNguon: sua('  // ---- (0) YC-38.1: file tháng còn đúng khuôn không. Chỉ đọc; lệch là dừng khi chưa ghi gì. ----\n  kiemHopDongFileThang_(ss, cfg, cacFile.map(function (x) { return Config.gianHang(cfg, x.maGianHang).sheet; }));',
         '')
     }, tc), goi);
     return y.kq.loi === 'SAI_HOP_DONG' ? [] : ['bản gỡ kiểm ở xuLy ra ' + y.kq.loi];

@@ -60,7 +60,7 @@
  * Số bản của vỏ Google — bằng `PHIEN_BAN` trong `node/gsheet-web-app.js` và `version` của package.json khi phát hành.
  * Mọi phản hồi đã qua cửa bí mật kèm bản thật này ở trường `banWebApp`.
  */
-var PHIEN_BAN = '2.9.1';
+var PHIEN_BAN = '2.10.0';
 
 /**
  * YC-42: bản MÁY thấp nhất Web App này còn phục vụ gói ghi (`ghi`, `xuLy`, `taoThangMoi`). Dưới mốc → từ chối
@@ -621,8 +621,7 @@ function hanhDongDoc_(body, batDau) {
   var f = moFileTheoId_(body, thang, canhBao);
   var ss = f.ss;
 
-  var tenSheets = (body.sheets && body.sheets.length) ? body.sheets
-    : Object.keys(cfg.gianHang).map(function (m) { return cfg.gianHang[m].sheet; });
+  var tenSheets = (body.sheets && body.sheets.length) ? body.sheets : sheetGianMacDinh_(ss, cfg);
 
   var tuXa = docTuXa_(ss, cfg, tenSheets, thang, canhBao);
   return {
@@ -637,6 +636,13 @@ function hanhDongDoc_(body, batDau) {
  * sheet tồn kho. Tách riêng để hành động 'doc' (máy tự tính) và hành động 'xuLy' (script tự tính)
  * dùng CHUNG một hàm — hai đường mà đọc bằng hai đoạn mã khác nhau là sớm muộn lệch nhau một chỗ.
  */
+/** Sheet của mọi gian hàng trong cấu hình — gian TÙY CHỌN (2.10.0) mà sổ chưa có sheet thì bỏ, không cảnh báo "không có sheet". */
+function sheetGianMacDinh_(ss, cfg) {
+  return Object.keys(cfg.gianHang).filter(function (m) {
+    return !cfg.gianHang[m].tuyChon || !!ss.getSheetByName(cfg.gianHang[m].sheet);
+  }).map(function (m) { return cfg.gianHang[m].sheet; });
+}
+
 function docTuXa_(ss, cfg, tenSheets, thang, canhBao) {
   var k = cfg.keyin;
   var sheets = {};
@@ -752,7 +758,7 @@ function hanhDongGhi_(body, batDau) {
     var viTri = {}, canhBao = [], thongBao = [], daDoVung = {};
     var f = moFileTheoId_(body, thang, canhBao);
     var ss = f.ss;
-    kiemHopDongFileThang_(ss, cfg);                     // YC-38.1: lệch khuôn là dừng khi chưa ghi gì
+    kiemHopDongFileThang_(ss, cfg, lenh.map(function (l) { return l.tenSheet; }));   // YC-38.1: lệch khuôn là dừng khi chưa ghi gì
 
     // D-57 / YC-39: kiểm + kéo sẵn công thức cho MỌI sheet sắp ghi, TRƯỚC lệnh ghi đầu tiên. Cột nào không
     // còn công thức nào thì dừng ở đây — "Tool chưa ghi gì" phải là câu nói thật.
@@ -1663,14 +1669,18 @@ function chuanTenCot_(x) {
   return t.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-function kiemHopDongFileThang_(ss, cfg) {
+function kiemHopDongFileThang_(ss, cfg, sheetSapGhi) {
   var lech = [];
   var k = cfg.keyin;
   var soCot = COT_GIAN_HANG_HOP_DONG.length;
+  var sapGhi = (sheetSapGhi || []).map(function (t) { return Utils.chuanHoaChuoi(t); });
 
   Object.keys(cfg.gianHang).forEach(function (ma) {
     var ten = cfg.gianHang[ma].sheet;
     var sh = ss.getSheetByName(ten);
+    // 2.10.0: gian TÙY CHỌN (`tuyChon: true` — `TikTắk_Shopee`, mở từ sổ T12) chỉ bắt buộc có sheet khi lượt này GHI vào nó. Sổ tháng cũ
+    // không có sheet đó vẫn chạy bốn gian kia như cũ; thả file gian mới mà sổ chưa có sheet thì dừng ở đây, chưa ghi gì.
+    if (!sh && cfg.gianHang[ma].tuyChon && sapGhi.indexOf(Utils.chuanHoaChuoi(ten)) < 0) return;
     if (!sh) { lech.push('thiếu sheet "' + ten + '"'); return; }
     var h = sh.getRange(k.dong_header, 1, 1, soCot).getDisplayValues()[0];
     for (var i = 0; i < soCot; i++) {
@@ -1745,7 +1755,7 @@ function hanhDongXuLy_(body, batDau) {
   var ss = f.ss;
 
   // ---- (0) YC-38.1: file tháng còn đúng khuôn không. Chỉ đọc; lệch là dừng khi chưa ghi gì. ----
-  kiemHopDongFileThang_(ss, cfg);
+  kiemHopDongFileThang_(ss, cfg, cacFile.map(function (x) { return Config.gianHang(cfg, x.maGianHang).sheet; }));
 
   // ---- (1) ĐỌC — y hệt hành động 'doc', chỉ lấy sheet của các gian hàng có mặt trong gói ----
   var tenSheets = [];
@@ -1753,7 +1763,7 @@ function hanhDongXuLy_(body, batDau) {
     var s = Config.gianHang(cfg, x.maGianHang).sheet;
     if (tenSheets.indexOf(s) < 0) tenSheets.push(s);
   });
-  if (!tenSheets.length) tenSheets = Object.keys(cfg.gianHang).map(function (m) { return cfg.gianHang[m].sheet; });
+  if (!tenSheets.length) tenSheets = sheetGianMacDinh_(ss, cfg);
   var tuXa = docTuXa_(ss, cfg, tenSheets, thang, canhBao);
 
   // ---- (1b) D-04: FILE CÓ ĐÚNG GIAN HÀNG KHÔNG (YC-36) ----
@@ -1893,7 +1903,13 @@ var TM_CHO_THU_LAI_GIAY = [5, 15, 30];
  * dòng bắt đầu tháng mới và đọc công thức dòng 4 — tool chỉ ghi vài ô tổng chi phí ở dòng 4, không dọn ô nào).
  */
 var TM_SHEET_CHUP = ['Tổng tồn kho', 'Tổng nhập', 'Tổng xuất', 'Shopee mall', 'Offood', 'Importmart', 'Babyiu', 'TikTok Shop',
-  'Tiktok', 'Đơn ngoài', 'Chi Phí Hàng Ngày', 'THU CHI B', 'Lợi nhuận', 'Mapping_san_pham', 'Mapping sản phẩm'];
+  'Tiktok', 'Đơn ngoài', 'Chi Phí Hàng Ngày', 'THU CHI B', 'Lợi nhuận', 'Mapping_san_pham', 'Mapping sản phẩm', 'TikTắk_Shopee'];
+
+/** 2.10.0: so tên sheet cần chụp theo NFC + không phân biệt hoa thường — tên có dấu (`TikTắk_Shopee`) gõ trên máy Mac có thể ra NFD. */
+function laSheetChupTM_(ten) {
+  var k = Utils.chuanHoaChuoi(ten);
+  return TM_SHEET_CHUP.some(function (t) { return Utils.chuanHoaChuoi(t) === k; });
+}
 
 function loiTM_(ma, cau) {
   var e = new Error(cau);
@@ -1920,7 +1936,7 @@ function chupFileThangMoi_(ss, docCongThucKhac) {
   ss.getSheets().forEach(function (sh) {
     var ten = sh.getName();
     anh.tenSheet.push(ten);
-    if (TM_SHEET_CHUP.indexOf(ten) >= 0) anh.sheets[ten] = chupSheetThangMoi_(sh);
+    if (laSheetChupTM_(ten)) anh.sheets[ten] = chupSheetThangMoi_(sh);
     // YC-63 việc 2b: công thức (CHỈ công thức, một lệnh đọc) của mọi sheet còn lại của VỎ để lõi soát tham chiếu sẽ vỡ khi xóa dòng.
     // INV-10: `Thông tin shop ` không đọc một ô nào.
     else if (docCongThucKhac && !TaoThangMoi.laThongTinShop(ten)) anh.congThucKhac[ten] = chupCongThucTM_(sh);
@@ -2947,6 +2963,6 @@ function chayBoTest() {
   return 'Tổng ' + kq.length + ' · hỏng ' + hong.length;
 }
 
-var VAN_TAY_SHELL = '1d5a7fee';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay
+var VAN_TAY_SHELL = 'f00f5e46';   // dấu vân tay file này — MÁY sinh bằng `npm run dau-van-tay`, đừng sửa tay
 
-var BAN_DUNG = '7dcd34753be7';   // dấu vân tay CẢ BẢN DỰNG — MÁY sinh, đừng sửa tay
+var BAN_DUNG = '057a99487db4';   // dấu vân tay CẢ BẢN DỰNG — MÁY sinh, đừng sửa tay

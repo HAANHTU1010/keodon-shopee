@@ -233,7 +233,7 @@ DS_CHO.push(() => testCho('DG-09', 'File .zip giao đi: ĐÚNG MỘT thư mục 
   return (kq.cỡ / 1024 / 1024).toFixed(1) + ' MB · 1 thư mục gốc "' + DG.TEN_GOI + '" · giải nén ra 0 vi phạm';
 }));
 
-DS_CHO.push(() => testCho('DG-10', 'C-5: NĂM thư mục gian hàng (4 Shopee + TikTok Shop) SỐNG SÓT qua vòng nén–giải nén nhờ file .keep', async () => {
+DS_CHO.push(() => testCho('DG-10', 'C-5: SÁU thư mục gian hàng (5 Shopee + TikTok Shop, 2.10.0) SỐNG SÓT qua vòng nén–giải nén nhờ file .keep', async () => {
   // Thư mục RỖNG không tồn tại trong file .zip — đây là chỗ bản trước mất. User giải nén xong thấy
   // 1_THA_FILE_XUAT trống trơn, không biết thả file vào đâu, và nút 4 báo "thiếu thư mục gian hàng".
   const tam = tamMoi('keep'); RAC.push(tam);
@@ -241,7 +241,8 @@ DS_CHO.push(() => testCho('DG-10', 'C-5: NĂM thư mục gian hàng (4 Shopee + 
   await DG.dongGoiZip({ zip: tepZip, nodePortable: false, mucNen: 1 });
   const zip = await JSZip.loadAsync(fs.readFileSync(tepZip));
   const keep = Object.keys(zip.files).filter((k) => k.endsWith('/' + DG.TEN_GIU_CHO));
-  bang(keep.length, 5, 'phải có đúng 5 file giữ chỗ trong zip (4 gian Shopee + TikTok Shop): ' + keep.join(', '));
+  bang(keep.length, 6, 'phải có đúng 6 file giữ chỗ trong zip (5 gian Shopee + TikTok Shop): ' + keep.join(', '));
+  dung(keep.some((k) => k.normalize('NFC').indexOf('/TikTắk_Shopee/') > 0), 'thiếu thư mục thả TikTắk_Shopee trong zip: ' + keep.join(', '));
   dung(keep.some((k) => k.indexOf('/' + DG.TEN_THU_MUC_TIKTOK + '/') > 0), 'thiếu thư mục thả TikTok Shop trong zip — user không có chỗ thả báo cáo TikTok: ' + keep.join(', '));
   for (const k of keep) {
     dung(k.indexOf('/1_THA_FILE_XUAT/') > 0, 'file giữ chỗ phải nằm trong thư mục thả: ' + k);

@@ -1,6 +1,6 @@
 {
   "name": "keodon-apps-script",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "private": true,
   "description": "Kéo đơn Shopee về file tracking — một lõi hai vỏ (Excel trên máy · Google Sheet qua Web App Apps Script)",
   "scripts": {
@@ -13,7 +13,7 @@
     "test-bat-bien": "node node/test-bat-bien.js",
     "test-dinh-tuyen": "node node/test-dinh-tuyen-thang.js",
     "tao-thang-moi": "node node/tao-thang-moi.js",
-    "test-tat-ca": "npm test && npm run test-bat-bien && npm run test-dinh-tuyen && npm run test-xu-ly && npm run test-web-app && npm run test-chep-cong-thuc && npm run test-gia-von-0 && npm run test-nut-van-hanh && npm run test-dong-goi && npm run test-quyen-mo-file && npm run test-dau-van-tay && npm run test-tao-thang-moi && npm run test-gian-hang && npm run test-hop-dong && npm run test-dong-run && npm run test-tao-thang-moi-web && npm run test-tao-thang-moi-yc63 && npm run test-chuyen-huong && npm run test-tiktok && npm run test-mac",
+    "test-tat-ca": "npm test && npm run test-bat-bien && npm run test-dinh-tuyen && npm run test-xu-ly && npm run test-web-app && npm run test-chep-cong-thuc && npm run test-gia-von-0 && npm run test-nut-van-hanh && npm run test-dong-goi && npm run test-quyen-mo-file && npm run test-dau-van-tay && npm run test-tao-thang-moi && npm run test-gian-hang && npm run test-hop-dong && npm run test-dong-run && npm run test-tao-thang-moi-web && npm run test-tao-thang-moi-yc63 && npm run test-chuyen-huong && npm run test-tiktok && npm run test-mac && npm run test-gian-tiktak",
     "dong-goi": "node node/dong-goi.js",
     "dau-van-tay": "node node/dau-van-tay.js",
     "test-dau-van-tay": "node node/test-dau-van-tay.js",
@@ -33,7 +33,8 @@
     "test-tiktok": "node node/test-tiktok.js",
     "test-mac": "node node/test-mac.js",
     "dong-goi-mac": "node node/dong-goi.js --mac",
-    "test-tao-thang-moi-yc63": "node node/test-tao-thang-moi-yc63.js"
+    "test-tao-thang-moi-yc63": "node node/test-tao-thang-moi-yc63.js",
+    "test-gian-tiktak": "node node/test-gian-tiktak.js"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

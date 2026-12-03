@@ -295,17 +295,27 @@ class NguonThuMucTheoShop extends NguonThuMuc {
     this.tenDaXuLy = tenDaXuLy || 'đã xử lý';
   }
 
-  /** mã gian hàng → tên thư mục trên đĩa; chưa khai thì dùng luôn mã (không đoán bừa). */
-  tenCua(ma) { return this.tenThuMuc[ma] || ma; }
+  /**
+   * mã gian hàng → tên thư mục trên đĩa; chưa khai thì dùng luôn mã (không đoán bừa).
+   * 2.10.0: gian TÙY CHỌN (`tuyChon` trong CaiDat — `SP_TIKTAK`) mà `thu_muc_gian_hang` của máy chưa khai (máy cài trước 2.10.0, nút 2 chưa
+   * gộp khóa) → dùng TÊN SHEET làm tên thư mục, đúng luật "tên thư mục = tên sheet" của khóa đó. Không thế thì máy cũ mọc thư mục `SP_TIKTAK`.
+   */
+  tenCua(ma) {
+    if (this.tenThuMuc[ma]) return this.tenThuMuc[ma];
+    const g = this.cfgGian && this.cfgGian[ma];
+    return g && g.tuyChon && g.sheet ? g.sheet : ma;
+  }
   thuMucCua(ma) { return path.join(this.vao, this.tenCua(ma)); }
-  tenHopLe(cfg) { return Object.keys(cfg.gianHang).map(m => this.tenCua(m)); }
+  tenHopLe(cfg) { this.cfgGian = cfg.gianHang; return Object.keys(cfg.gianHang).map(m => this.tenCua(m)); }
 
   /** Dựng sẵn thư mục thả + thư mục `đã xử lý` cho từng gian hàng, để user thấy chỗ mà thả. */
   taoThuMuc(cfg) {
+    this.cfgGian = cfg.gianHang;
     Object.keys(cfg.gianHang).forEach(m => fs.mkdirSync(path.join(this.thuMucCua(m), this.tenDaXuLy), { recursive: true }));
   }
 
   layFileMoi(cfg) {
+    this.cfgGian = cfg.gianHang;
     const files = [];
     for (const gian of Object.keys(cfg.gianHang)) {
       const d = this.thuMucCua(gian);
