@@ -29,7 +29,12 @@ const lop = gl.napLoiMay();
 const GOC = path.join(__dirname, '..');
 const SRC = path.join(GOC, 'src');
 const DAU_VAO = path.join(GOC, '..', '..', '00_DAU_VAO');
-const FILE_T12 = path.join(DAU_VAO, 'THÁNG-12-2026-KINH-DOANH.xlsx');
+/** Sổ T12 thật — bản tải mới nhất (`THÁNG-12-2026-KINH-DOANH.xlsx` hay `… (1).xlsx` khi trình duyệt đánh số bản tải lại). */
+const FILE_T12 = (() => {
+  const ds = fs.existsSync(DAU_VAO) ? fs.readdirSync(DAU_VAO).filter((t) => /^THÁNG-12-2026-KINH-DOANH.*\.xlsx$/.test(t.normalize('NFC')))
+    .map((t) => path.join(DAU_VAO, t)).sort((x, y) => fs.statSync(y).mtimeMs - fs.statSync(x).mtimeMs) : [];
+  return ds[0] || path.join(DAU_VAO, 'THÁNG-12-2026-KINH-DOANH.xlsx');
+})();
 const FILE_XUAT = path.join(DAU_VAO, 'Order.toship.20260807_20260906.xlsx');
 const TEN_GIAN = 'TikTắk_Shopee';
 const NGUON_GS = fs.readdirSync(SRC).filter((f) => /\.gs$/.test(f)).map((f) => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
@@ -338,7 +343,7 @@ async function phanB() {
     return (X.kq.kiem || []).length + '/' + (X.kq.kiem || []).length + ' phép K đạt';
   });
 
-  await test('TK-11', '`Tổng xuất` sổ T1: O giữ SUMIF `TikTắk_Shopee` tới 2003, "Tiền xuất" ở P = H×G, P2 tổng, H = SUM(I:O) (sổ T12 tay còn SUM(I:N))', async () => {
+  await test('TK-11', '`Tổng xuất` sổ T1: O giữ SUMIF `TikTắk_Shopee` tới 2003, "Tiền xuất" ở P = H×G, P2 tổng, H = SUM(I:O)', async () => {
     if (!coFile) return BO_QUA;
     dung(X && X.kq.ok, 'TK-10 chưa chạy được');
     bang(chamTongXuat(X.ssMoi), []);
@@ -366,6 +371,7 @@ async function phanB() {
 
 (async () => {
   console.log('=== test-gian-tiktak (2.10.0): gian Shopee thứ năm `' + TEN_GIAN + '` ===');
+  console.log('Sổ T12: ' + path.basename(FILE_T12) + (fs.existsSync(FILE_T12) ? '' : ' (KHÔNG CÓ — phần nút 3 bỏ qua)'));
   await phanA();
   await phanB();
   console.log('\nTổng: ' + soDat + ' đạt · ' + soBo + ' bỏ qua · ' + soHong + ' hỏng');
