@@ -155,7 +155,7 @@ const NOI_DUNG_GIU_CHO =
 /** Thư mục thả báo cáo TikTok — tên phải khớp `chay-tiktok.js` (mặc định `TikTok Shop`). */
 const TEN_THU_MUC_TIKTOK = 'TikTok Shop';
 const NOI_DUNG_GIU_CHO_TIKTOK =
-  'File nay chi de giu thu muc. Tha bao cao Tai chinh cua TikTok (Onhold-unsettled-orders...xlsx) vao day\r\n' +
+  'File nay chi de giu thu muc. Tha bao cao Tai chinh cua TikTok (onhold_...xlsx) vao day\r\n' +
   'roi bam 4_CHAY_TOOL. Xem muc TikTok Shop trong HUONG_DAN_1_TRANG.\r\n';
 
 const DUOI_CAM = ['.xlsx', '.xls', '.csv', '.docx', '.md', '.log'];

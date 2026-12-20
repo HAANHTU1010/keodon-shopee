@@ -362,12 +362,23 @@ dòng đó là sinh ra ca mất đơn mà không ai biết — file đã đi kh�
 ### 6.5. Gian TikTok Shop (Đợt 4, 2.8.0; luật tiền 2.8.1)
 
 - **Đầu vào là báo cáo TÀI CHÍNH, không phải file xuất đơn hàng.** File "Tất cả đơn hàng" không có số user nhập (0/70 đơn khớp). Báo cáo
-  "Sẽ thanh toán" (`Onhold-unsettled-orders-*.xlsx`, sheet `Đơn hàng chưa quyết toán và kho`, tiêu đề dòng 5) có SKU + tiền. Báo cáo "Đã
+  "Sẽ thanh toán" (`onhold_*.xlsx` từ 18/12/2026, trước đó `Onhold-unsettled-orders-*.xlsx`; tiêu đề dòng 5) có SKU + tiền. Báo cáo "Đã
   quyết toán" (`income_*.xlsx`) cấp ĐƠN, không SKU → không bao giờ tạo dòng; bản này chỉ nhận diện + đối chiếu (INV-1b hoãn Đợt 5, D-88).
 - **MỘT file, cột A = NGÀY CHẠY tool y hệt Shopee** (D-87 bản sửa, chủ dự án chốt 16/9; YC-57 "RTS Time của file Tất cả đơn hàng" HỦY).
   Hồ sơ `ngay_ghi: 'NGAY_CHAY'` giữ `ngayGhi` của lõi. Lượt đầu ~50 đơn từ đầu tháng cùng mang một ngày — chủ dự án chấp nhận, hướng dẫn đã ghi.
   Đường RTS vẫn nằm trong mã (`ngay_ghi: 'RTS_ORDER_EXPORT'` → cần file Tất cả đơn hàng, thiếu là dừng `THIEU_ORDER_EXPORT`, thiếu RTS tô vàng);
   mặc định TẮT. Ở chế độ mặc định file Tất cả đơn hàng / Đã quyết toán thả vào chỉ bị nhắc "không dùng", không đọc, không chuyển.
+- **TikTok ĐỔI MẪU XUẤT (phát hiện 19/12/2026, sửa ở 2.10.1)** — cùng nút "Xuất", file tải từ 18/12 tên `onhold_<yyyyMMddHHmmss>(UTC+7).xlsx`,
+  sheet `Unsettled order and adjustment` (tiêu đề cột vẫn tiếng Việt), giờ tải `yyyy/MM/dd HH:mm:ss UTC+7`, ô "Tổng số giao dịch" là chuỗi, lý do
+  "Chờ giao hàng", +7/−6 cột. 2.10.0 nhận diện theo TÊN SHEET cố định → coi là file lạ → "THẢ NHẦM SÀN" chặn CẢ lượt (kể cả Shopee).
+  Từ 2.10.1 **nhận diện theo nội dung**: tên sheet chỉ là gợi ý (`ten_sheet` + `ten_sheet_khac`); sheet bất kỳ có đủ `cot_nhan_dien` là nhận;
+  dòng tiêu đề dò trong 30 dòng đầu; ô khai tìm theo nhãn; tên cột: đúng tên → `bi_danh` → khác hoa/thường mà khớp đúng một cột; ngày nhận
+  `yyyy/MM/dd` hoặc `yyyy-MM-dd` kèm giờ; ngày tạo đơn hỏng chỉ nhắc (không dùng để ghi); lý do trả hàng theo từ khóa
+  (`ly_do_treo_tu_khoa`), lý do lạ → dòng nhắc "MỚI chưa gặp"; file trông như báo cáo A (tên onhold/unsettled hoặc có nhãn "Thời gian tải
+  xuống") mà cột đổi hết → THIEU_COT CHỈ chặn TikTok, Shopee vẫn chạy. **Lần sau TikTok đổi tên một cột tool dùng**: thêm vào `bi_danh` của
+  hồ sơ trong `src/adapters/AdapterTikTok.gs` (file này CHỈ chạy trên máy — không nằm trong dấu vân tay, KHÔNG phải Deploy Google), nâng
+  `version` (nút 2 chỉ cập nhật khi số tăng) rồi đẩy `main`. Bài TT-60…TT-64. Hồ sơ KHÔNG được mang RegExp (test sao chép hồ sơ bằng JSON —
+  RegExp mất, phép chấm ném lỗi và đối chứng âm "đạt" sai lý do); `doiChungAm` nay để lỗi "mốc đối chứng âm" làm bài HỎNG.
 - **`<dimension>` của cả ba loại file TikTok SAI** (`A1:BX6` cho 135 dòng…). SheetJS tin nó và đọc hụt, im lặng. `chay-tiktok.js`
   `bangDayDu` dò lại vùng từ ô; đối chiếu: A ô "Tổng số giao dịch", B sheet "Báo cáo" (hai ô tổng), C số dòng ≥ vùng khai — lệch là dừng.
 - **Tiền ghi lên sổ — chủ dự án chốt 19/9 (2.8.1)**: H `Tổng Tiền SP` = Σ `Số tiền quyết toán ước tính` các dòng của đơn (cột E của báo cáo

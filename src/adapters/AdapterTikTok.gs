@@ -50,6 +50,25 @@
  *   7. `<dimension>` của cả BA loại file SAI (A khai A1:BX6 cho 135 dòng, B A1:BO3, C "A1") — vỏ dò lại vùng; ở đây đối chiếu với số khai
  *      của chính báo cáo: A ô "Tổng số giao dịch"; B sheet "Báo cáo" (Tổng số tiền quyết toán, Tổng phụ trước giảm giá); C số dòng đọc
  *      được không ít hơn vùng khai. Lệch là DỪNG.
+ *
+ * TIKTOK ĐỔI MẪU XUẤT (đo 20/12/2026, bản 2.10.1) — file A tải 18/12 khác file A 15/9 và 11/12:
+ *   · tên file `Onhold-unsettled-orders-<từ>-<đến>(UTC+7).xlsx` → `onhold_<yyyyMMddHHmmss>(UTC+7).xlsx`;
+ *   · tên sheet `Đơn hàng chưa quyết toán và kho` → `Unsettled order and adjustment` (tiếng Anh, tiêu đề cột vẫn tiếng Việt)
+ *     — CHÍNH chỗ này làm 2.10.0 báo "THẢ NHẦM SÀN" và chặn cả lượt (kể cả Shopee) ngày 19/12;
+ *   · "Thời gian tải xuống" `2026-12-11 10:14:07` → `2026/12/18 07:08:25 UTC+7`; "Tổng số giao dịch" số → chuỗi;
+ *   · "Ngày tạo giao dịch" có thêm giờ; "Lý do chưa quyết toán" đổi chữ ("Đang chờ giao kiện hàng" → "Chờ giao hàng");
+ *   · cột: thêm 7, bỏ 6 (đã bắt đầu từ file 11/12 — tool đọc theo tên cột nên lúc đó vẫn chạy). Các cột tool dùng giữ nguyên tên;
+ *     tự kiểm tiền khớp 36/36 đơn.
+ * CHỐNG VỠ KHI TIKTOK ĐỔI MẪU LẦN SAU (2.10.1) — nhận diện theo NỘI DUNG, không theo cái vỏ:
+ *   · nhận ra báo cáo bằng BỘ CỘT NHẬN DIỆN (`cot_nhan_dien`) ở bất kỳ sheet nào; tên sheet chỉ là gợi ý (`ten_sheet` + `ten_sheet_khac`);
+ *   · dòng tiêu đề TÌM trong 30 dòng đầu (không cố định dòng 5); ô khai "Tổng số giao dịch"/"Thời gian tải xuống" tìm theo NHÃN;
+ *   · tên cột tra: đúng tên → bí danh (`bi_danh`) → khác chữ hoa/thường mà chỉ khớp ĐÚNG MỘT cột;
+ *   · ngày nhận cả `yyyy/MM/dd` lẫn `yyyy-MM-dd`, có/không kèm giờ; cột ngày tạo đơn KHÔNG dùng để ghi (ngày ghi = ngày chạy) nên đọc
+ *     hỏng thì chỉ nhắc, không dừng;
+ *   · lý do trả hàng nhận theo TỪ KHÓA (trả hàng / hoàn tiền), lý do lạ chưa gặp thì NHẮC trong nhật ký (không tô vàng);
+ *   · file trông như báo cáo "Sẽ thanh toán" (tên file onhold/unsettled, hoặc có nhãn "Thời gian tải xuống"/"Tổng số giao dịch") mà
+ *     thiếu cột → lỗi THIEU_COT chỉ chặn phần TikTok, BỐN GIAN SHOPEE VẪN CHẠY — không còn bị coi là "thả nhầm sàn".
+ *   Hàng rào an toàn GIỮ NGUYÊN: thiếu cột bắt buộc → dừng TikTok; tự kiểm lệch 1 đ → dừng TikTok; đọc hụt so với ô khai → dừng.
  */
 var AdapterTikTok = (function () {
 
@@ -80,6 +99,14 @@ var AdapterTikTok = (function () {
     'Phí vận chuyển khách hàng thanh toán trước giảm giá', 'Giảm phí vận chuyển của người bán',
     'TikTok Shop giảm phí vận chuyển cho khách hàng', 'Trọng lượng kiện hàng ước tính', 'Trọng lượng kiện hàng được tính phí'];
 
+  /** Cột MỚI của mẫu báo cáo A đo 20/12/2026 (file tải 11/12 và 18/12) — đã biết, không nhắc "cột lạ". */
+  var TIEU_DE_A_THEM_12_2026 = ['Hoàn tiền chương trình đảm bảo', 'Phí vận hành logistic', 'Hoa hồng Đối tác TikTok Shop',
+    'Phí tối ưu hóa doanh số thuần (NSO)', 'Chi phí marketing của Công cụ AI tự động đề xuất kinh doanh', 'Phí vận chuyển chiều đi',
+    'Phí vận chuyển hàng trả'];
+
+  /** Số dòng đầu sheet được dò để tìm dòng tiêu đề (A đang ở dòng 5, B/C ở dòng 1). */
+  var SO_DONG_DO_TIEU_DE = 30;
+
   /** Bảy cột tiền THÀNH PHẦN của phép tự kiểm — cùng TÊN ở báo cáo A và B. Không cột nào trong số này được ghi lên sổ. */
   var COT_TIEN = {
     tien_truoc_giam: 'Tổng phụ trước giảm giá',
@@ -99,9 +126,13 @@ var AdapterTikTok = (function () {
       ten_hien_thi: 'TikTok Shop', ma_gian: MA_GIAN, sheet_dich: TEN_SHEET_DICH,
       van_tay: {
         ten_sheet: 'Đơn hàng chưa quyết toán và kho',
-        dong_tieu_de: 5,
+        ten_sheet_khac: ['Unsettled order and adjustment'],   // mẫu 12/2026 — tên sheet chỉ là GỢI Ý, nhận diện thật bằng `cot_nhan_dien`
+        // Ba cột này cùng có mặt = báo cáo "Sẽ thanh toán", dù sheet tên gì (báo cáo B không có hai cột sau).
+        cot_nhan_dien: ['ID đơn hàng/điều chỉnh', 'Số tiền quyết toán ước tính', 'Lý do chưa quyết toán'],
+        // Dấu hiệu PHỤ: file trông như báo cáo này dù cột đổi hết → nhận là A (rồi THIEU_COT chặn riêng TikTok), không coi là thả nhầm sàn.
+        tu_khoa_ten_file: ['onhold', 'unsettled'],            // chuỗi thường (không RegExp) để hồ sơ sao chép JSON được
+        dong_tieu_de: 5,                                      // dòng MONG ĐỢI; không khớp thì dò `SO_DONG_DO_TIEU_DE` dòng đầu
         dong_du_lieu_dau: 6,
-        so_cot_mong_doi: 76,                               // CẢNH BÁO, không chặn
         o_tong_giao_dich: { dong: 3, nhan: 'Tổng số giao dịch' },
         o_thoi_gian_tai: { dong: 2, nhan: 'Thời gian tải xuống' },
         cot_bat_buoc: [
@@ -133,6 +164,12 @@ var AdapterTikTok = (function () {
       },
       loai_giao_dich_don: 'Đơn hàng',
       ly_do_treo: [LY_DO_TRA_HANG],
+      // TikTok đổi chữ của lý do (12/2026: "Đang chờ giao kiện hàng" → "Chờ giao hàng") → lý do trả hàng nhận theo TỪ KHÓA, không chỉ khớp đúng chữ.
+      ly_do_treo_tu_khoa: ['trả hàng', 'hoàn tiền', 'hoàn hàng', 'return', 'refund'],
+      // Lý do đã gặp, BÌNH THƯỜNG (không tô vàng). Lý do ngoài danh sách này và không khớp mẫu trả hàng → nhắc trong nhật ký, vẫn không tô vàng.
+      ly_do_binh_thuong: ['Đang chờ giao kiện hàng', 'Đã giao đơn hàng và đang chờ quyết toán', 'Chờ giao hàng'],
+      // Bí danh tên cột: TikTok đổi tên một cột tool dùng thì thêm tên mới vào đây (tên gốc → [tên khác]) — không sửa chỗ nào khác.
+      bi_danh: {},
       phi_va_giam_gia_mang_dau_am: true,
       phi_phan_bo_theo_dong: true,
       dinh_dang_ngay: 'yyyy/MM/dd',
@@ -146,7 +183,7 @@ var AdapterTikTok = (function () {
       // Đơn không có trong Order Export (BA chốt) hoặc có mà RTS Time còn trống (chưa sắp xếp vận chuyển — dev xếp chung ca, chờ BA duyệt):
       // 'GHI_VANG' = vẫn ghi, cột A = Ngày tạo đơn, tô vàng + note · 'TREO' = không ghi, lượt sau ghi khi đã có RTS.
       thieu_rts: 'GHI_VANG',
-      tieu_de_da_biet: TIEU_DE_A_15_9
+      tieu_de_da_biet: TIEU_DE_A_15_9.concat(TIEU_DE_A_THEM_12_2026)
     },
 
     TIKTOK_DA_QUYET_TOAN: {
@@ -156,9 +193,9 @@ var AdapterTikTok = (function () {
       van_tay: {
         ten_sheet: 'Chi tiết đơn hàng',
         sheet_kem: ['Báo cáo', 'Lịch sử rút tiền', 'Giải thích về phí'],
+        cot_nhan_dien: ['ID đơn hàng/điều chỉnh', 'Tổng số tiền quyết toán'],
         dong_tieu_de: 1,
         dong_du_lieu_dau: 2,
-        so_cot_mong_doi: 67,
         cot_bat_buoc: [
           'ID đơn hàng/điều chỉnh', 'Loại giao dịch', 'Thời gian tạo đơn hàng', 'Tổng số tiền quyết toán',
           'Tổng phụ trước giảm giá', 'Giảm giá của người bán',
@@ -186,7 +223,7 @@ var AdapterTikTok = (function () {
       ma: 'TIKTOK_ORDER_EXPORT',
       ten_bao_cao: 'Tất cả đơn hàng (Đơn hàng → Xuất)',
       van_tay: {
-        ten_sheet: 'OrderSKUList', dong_tieu_de: 1, dong_du_lieu_dau: 3,
+        ten_sheet: 'OrderSKUList', cot_nhan_dien: ['Order ID', 'RTS Time'], dong_tieu_de: 1, dong_du_lieu_dau: 3,
         cot_bat_buoc: ['Order ID', 'RTS Time', 'SKU ID', 'Product Name', 'Variation', 'Quantity']
       },
       // CHỈ đọc hai cột. File có 10 cột người mua (Recipient, Phone #, địa chỉ…) — không cột nào được lấy ra khỏi bảng (INV-4).
@@ -206,6 +243,62 @@ var AdapterTikTok = (function () {
     var m = {};
     (dongTieuDe || []).forEach(function (t, i) { var k = tenCot(t); if (k && !(k in m)) m[k] = i; });
     return m;
+  }
+
+  /**
+   * Chỉ số cột của `ten` trong chỉ mục `cm` (của `chiMuc`): đúng tên → bí danh của hồ sơ → khác chữ hoa/thường mà khớp ĐÚNG MỘT cột.
+   * Không thấy → undefined. KHÔNG đoán gần đúng (bỏ dấu, cắt chữ…): khớp nhầm cột tiền là ghi sai số, tệ hơn dừng.
+   */
+  function timCot(cm, ten, hs) {
+    var k = tenCot(ten);
+    if (k in cm) return cm[k];
+    var bd = (hs && hs.bi_danh && hs.bi_danh[ten]) || [];
+    for (var i = 0; i < bd.length; i++) { if (tenCot(bd[i]) in cm) return cm[tenCot(bd[i])]; }
+    var thuong = [k].concat(bd.map(tenCot)).map(function (x) { return x.toLowerCase(); });
+    var gap = Object.keys(cm).filter(function (t) { return thuong.indexOf(t.toLowerCase()) >= 0; });
+    return gap.length === 1 ? cm[gap[0]] : undefined;
+  }
+
+  function coCot(cm, ten, hs) { return timCot(cm, ten, hs) !== undefined; }
+
+  /** Chuỗi `s` có chứa (không phân biệt hoa/thường) một trong các từ khóa không. */
+  function chuaTuKhoa(s, ds) {
+    var t = Utils.nfc(s == null ? '' : s).toLowerCase();
+    return !!t && (ds || []).some(function (k) { return t.indexOf(Utils.nfc(k).toLowerCase()) >= 0; });
+  }
+
+  /**
+   * Dòng tiêu đề (đếm từ 1) của hồ sơ `hs` trong `bang`: dòng mong đợi nếu nó chứa đủ `cot_nhan_dien`, không thì dòng ĐẦU TIÊN trong
+   * `SO_DONG_DO_TIEU_DE` dòng đầu chứa đủ. Không có → null. `van_tay.tim_tieu_de === false` tắt việc dò (chỉ để test dựng đối chứng âm).
+   */
+  function timDongTieuDe(bang, hs) {
+    var vt = hs.van_tay, can = vt.cot_nhan_dien || vt.cot_bat_buoc || [];
+    if (!can.length) return null;
+    var du = function (r) { var cm = chiMuc(bang[r - 1] || []); return can.every(function (c) { return coCot(cm, c, hs); }); };
+    if (du(vt.dong_tieu_de)) return vt.dong_tieu_de;
+    if (vt.tim_tieu_de === false) return null;
+    for (var r = 1; r <= Math.min(bang.length, SO_DONG_DO_TIEU_DE); r++) { if (du(r)) return r; }
+    return null;
+  }
+
+  /** Dòng (đếm từ 1) trong `SO_DONG_DO_TIEU_DE` dòng đầu khớp NHIỀU cột bắt buộc nhất — để báo đúng cột thiếu khi không dòng nào đủ. */
+  function dongGiongTieuDeNhat(bang, hs) {
+    var vt = hs.van_tay, tot = vt.dong_tieu_de, diem = -1;
+    for (var r = 1; r <= Math.min(bang.length, SO_DONG_DO_TIEU_DE); r++) {
+      var cm = chiMuc(bang[r - 1] || []);
+      var n = vt.cot_bat_buoc.filter(function (c) { return coCot(cm, c, hs); }).length;
+      if (n > diem) { diem = n; tot = r; }
+    }
+    return diem > 0 ? tot : vt.dong_tieu_de;
+  }
+
+  /** Bảng có ô nhãn của báo cáo A ("Thời gian tải xuống", "Tổng số giao dịch") ở cột A trong 10 dòng đầu không. */
+  function coNhanBaoCaoA(bang, hs) {
+    var vt = hs.van_tay;
+    var nhan = [vt.o_tong_giao_dich, vt.o_thoi_gian_tai].filter(Boolean).map(function (d) { return tenCot(d.nhan); });
+    if (!nhan.length) return false;
+    for (var r = 0; r < Math.min(bang.length, 10); r++) { if (nhan.indexOf(tenCot((bang[r] || [])[0])) >= 0) return true; }
+    return false;
   }
 
   function loi(ma, cau) { var e = new Error(cau); e.maKeodon = ma; return e; }
@@ -228,12 +321,16 @@ var AdapterTikTok = (function () {
     return Utils.nfc(v == null ? '' : v).trim();
   }
 
-  /** Bẫy 6: 'yyyy/MM/dd' → 'yyyy-MM-dd' (chuỗi — vỏ Google dựng nửa đêm theo múi giờ của sổ, `ngayThat_` 2.7.2). */
+  /**
+   * Bẫy 6: 'yyyy/MM/dd' → 'yyyy-MM-dd' (chuỗi — vỏ Google dựng nửa đêm theo múi giờ của sổ, `ngayThat_` 2.7.2).
+   * Từ 2.10.1 nhận thêm 'yyyy-MM-dd' và đuôi giờ ' HH:mm[:ss]' (+ múi giờ chữ) — mẫu 12/2026 đã thêm giờ vào "Ngày tạo giao dịch".
+   * Vẫn CHỈ nhận năm đứng đầu: dd/MM với MM/dd không phân biệt được thì thà dừng còn hơn đảo ngày/tháng.
+   */
   function ngayYMD(v, ten, soDong) {
     var s = Utils.nfc(v == null ? '' : v).trim();
-    var m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(s);
+    var m = /^(\d{4})[\/-](\d{2})[\/-](\d{2})(?:[ T]\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:UTC|GMT)?[+-]?\d{0,2}(?::?\d{2})?)?)?$/.exec(s);
     if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) {
-      throw loi('NGAY_KHONG_HOP_LE', 'Dòng ' + soDong + ', cột "' + ten + '": "' + s.slice(0, 30) + '" không đúng dạng yyyy/MM/dd của báo cáo ' +
+      throw loi('NGAY_KHONG_HOP_LE', 'Dòng ' + soDong + ', cột "' + ten + '": "' + s.slice(0, 30) + '" không đúng dạng yyyy/MM/dd (có thể kèm giờ) của báo cáo ' +
         'TikTok. File có thể đã bị mở rồi lưu lại bằng Excel: xuất lại từ TikTok.');
     }
     return m[1] + '-' + m[2] + '-' + m[3];
@@ -280,43 +377,102 @@ var AdapterTikTok = (function () {
    * @returns {{loai, hoSo, tenSheet, thieuCot: string[], cotLa: string[], soCot: number, canhBao: string[]}}
    *   loai ∈ TIKTOK_SE_THANH_TOAN · TIKTOK_DA_QUYET_TOAN · TIKTOK_ORDER_EXPORT · SHOPEE · KHONG_RO
    */
-  function nhanDien(dsSheet, layBang) {
-    var ten = (dsSheet || []).map(function (t) { return tenCot(t); });
-    var co = function (t) { return ten.indexOf(tenCot(t)) >= 0; };
-    var thuTu = ['TIKTOK_SE_THANH_TOAN', 'TIKTOK_DA_QUYET_TOAN', 'TIKTOK_ORDER_EXPORT'];
-    for (var i = 0; i < thuTu.length; i++) {
-      var hs = HO_SO[thuTu[i]], vt = hs.van_tay;
-      if (!co(vt.ten_sheet)) continue;
-      var bang = layBang(dsSheet[ten.indexOf(tenCot(vt.ten_sheet))]) || [];
-      var tieuDe = (bang[vt.dong_tieu_de - 1] || []).map(tenCot);
-      var cm = chiMuc(tieuDe);
-      var thieu = vt.cot_bat_buoc.filter(function (c) { return !(tenCot(c) in cm); });
-      var soCot = tieuDe.filter(function (t) { return t; }).length;
-      var canhBao = [], cotLa = [];
-      if (hs.tieu_de_da_biet) {
-        var biet = {};
-        hs.tieu_de_da_biet.forEach(function (t) { biet[tenCot(t)] = 1; });
-        cotLa = tieuDe.filter(function (t) { return t && !biet[t]; });
-      }
-      if (vt.so_cot_mong_doi && soCot !== vt.so_cot_mong_doi) {
-        canhBao.push('Báo cáo có ' + soCot + ' cột, khác ' + vt.so_cot_mong_doi + ' cột lúc đo (15/9)' +
-          (cotLa.length ? '; cột lạ: ' + cotLa.slice(0, 5).map(function (t) { return '"' + t + '"'; }).join(', ') + (cotLa.length > 5 ? '…' : '') : '') +
-          ' — TikTok có thể đã thêm/bớt cột. Tool VẪN ĐỌC theo tên cột.');
-      } else if (cotLa.length) {
-        canhBao.push('Báo cáo có cột lạ: ' + cotLa.slice(0, 5).map(function (t) { return '"' + t + '"'; }).join(', ') + ' — tool vẫn đọc theo tên cột.');
-      }
-      return { loai: hs.ma, hoSo: hs, tenSheet: dsSheet[ten.indexOf(tenCot(vt.ten_sheet))], thieuCot: thieu, cotLa: cotLa, soCot: soCot, canhBao: canhBao };
+  var THU_TU_HO_SO = ['TIKTOK_SE_THANH_TOAN', 'TIKTOK_DA_QUYET_TOAN', 'TIKTOK_ORDER_EXPORT'];
+
+  /** Mọi tên sheet đã biết của một hồ sơ (tên đo đầu tiên + tên các mẫu sau). */
+  function tenSheetBiet(vt) { return [vt.ten_sheet].concat(vt.ten_sheet_khac || []).map(tenCot); }
+
+  /** Kết quả nhận diện của hồ sơ `hs` ở bảng `bang`, tiêu đề dòng `dongTd`. */
+  function ketQuaNhanDien_(hs, tenSheet, bang, dongTd, ghiChu) {
+    var vt = hs.van_tay;
+    var tieuDe = (bang[dongTd - 1] || []).map(tenCot);
+    var cm = chiMuc(tieuDe);
+    var thieu = vt.cot_bat_buoc.filter(function (c) { return !coCot(cm, c, hs); });
+    var soCot = tieuDe.filter(function (t) { return t; }).length;
+    var canhBao = [], cotLa = [];
+    if (ghiChu) canhBao.push(ghiChu);
+    if (hs.tieu_de_da_biet) {
+      var biet = {};
+      hs.tieu_de_da_biet.forEach(function (t) { biet[tenCot(t)] = 1; });
+      cotLa = tieuDe.filter(function (t) { return t && !biet[t]; });
     }
-    if (co(TEN_SHEET_SHOPEE)) return { loai: 'SHOPEE', hoSo: null, tenSheet: TEN_SHEET_SHOPEE, thieuCot: [], cotLa: [], soCot: 0, canhBao: [] };
+    if (cotLa.length) {
+      canhBao.push('Báo cáo có ' + cotLa.length + ' cột lạ: ' + cotLa.slice(0, 5).map(function (t) { return '"' + t + '"'; }).join(', ') +
+        (cotLa.length > 5 ? '…' : '') + ' — TikTok có thể đã thêm/đổi cột. Tool VẪN ĐỌC theo tên cột.');
+    }
+    return { loai: hs.ma, hoSo: hs, tenSheet: tenSheet, dongTieuDe: dongTd, thieuCot: thieu, cotLa: cotLa, soCot: soCot, canhBao: canhBao };
+  }
+
+  /**
+   * Nhận diện một workbook THEO NỘI DUNG (2.10.1) — không tin tên thư mục, không bắt buộc tên sheet:
+   *   1. sheet mang tên đã biết của hồ sơ → hồ sơ đó (dòng tiêu đề: dòng mong đợi, hoặc dò; không thấy thì dòng giống nhất → THIEU_COT nói đúng cột);
+   *   2. sheet BẤT KỲ có đủ `cot_nhan_dien` trong 30 dòng đầu → hồ sơ đó, kèm một dòng nhắc "tên sheet mới";
+   *   3. báo cáo A biến dạng (tên file onhold/unsettled, hoặc có nhãn "Thời gian tải xuống"/"Tổng số giao dịch") → A, cột thiếu sẽ chặn
+   *      riêng phần TikTok (THIEU_COT) chứ không chặn cả lượt;
+   *   4. có sheet `orders` → SHOPEE; còn lại KHONG_RO.
+   * @param {string[]} dsSheet  tên các sheet
+   * @param {function(string):Array[]} layBang  tên sheet → bảng 2 chiều ĐỦ dòng (vỏ đã dò lại vùng dữ liệu)
+   * @param {string} [tenFile]  tên file — chỉ dùng cho dấu hiệu phụ ở bước 3
+   * @returns {{loai, hoSo, tenSheet, dongTieuDe, thieuCot: string[], cotLa: string[], soCot: number, canhBao: string[]}}
+   *   loai ∈ TIKTOK_SE_THANH_TOAN · TIKTOK_DA_QUYET_TOAN · TIKTOK_ORDER_EXPORT · SHOPEE · KHONG_RO
+   */
+  function nhanDien(dsSheet, layBang, tenFile) {
+    var ds = dsSheet || [];
+    var ten = ds.map(function (t) { return tenCot(t); });
+    var i, j, hs, vt, bang, d;
+    // 1. Tên sheet đã biết.
+    for (i = 0; i < THU_TU_HO_SO.length; i++) {
+      hs = HO_SO[THU_TU_HO_SO[i]]; vt = hs.van_tay;
+      var biet = tenSheetBiet(vt);
+      for (j = 0; j < ten.length; j++) {
+        if (biet.indexOf(ten[j]) < 0) continue;
+        bang = layBang(ds[j]) || [];
+        d = timDongTieuDe(bang, hs) || dongGiongTieuDeNhat(bang, hs);
+        return ketQuaNhanDien_(hs, ds[j], bang, d, null);
+      }
+    }
+    // 2. Tên sheet lạ nhưng đủ bộ cột nhận diện.
+    for (i = 0; i < THU_TU_HO_SO.length; i++) {
+      hs = HO_SO[THU_TU_HO_SO[i]]; vt = hs.van_tay;
+      if (!vt.cot_nhan_dien) continue;
+      for (j = 0; j < ds.length; j++) {
+        if (ten[j] === tenCot(TEN_SHEET_SHOPEE)) continue;
+        bang = layBang(ds[j]) || [];
+        d = timDongTieuDe(bang, hs);
+        if (d) {
+          return ketQuaNhanDien_(hs, ds[j], bang, d, 'Báo cáo ' + hs.ten_bao_cao + ' nhận ra theo TIÊU ĐỀ CỘT — sheet tên mới "' + ds[j] +
+            '" (tool biết: ' + tenSheetBiet(vt).map(function (t) { return '"' + t + '"'; }).join(', ') + '). TikTok có thể đã đổi mẫu xuất; tool VẪN ĐỌC.');
+        }
+      }
+    }
+    // 3. Trông như báo cáo "Sẽ thanh toán" mà cột đã đổi — giao cho phần TikTok báo THIEU_COT, không chặn Shopee.
+    if (ten.indexOf(tenCot(TEN_SHEET_SHOPEE)) < 0) {
+      hs = HO_SO.TIKTOK_SE_THANH_TOAN; vt = hs.van_tay;
+      var theoTen = chuaTuKhoa(tenFile, vt.tu_khoa_ten_file);
+      for (j = 0; j < ds.length; j++) {
+        bang = layBang(ds[j]) || [];
+        if (!bang.length) continue;
+        if (theoTen || coNhanBaoCaoA(bang, hs)) {
+          return ketQuaNhanDien_(hs, ds[j], bang, dongGiongTieuDeNhat(bang, hs),
+            'File trông như báo cáo ' + hs.ten_bao_cao + ' nhưng tiêu đề cột khác mẫu tool biết (sheet "' + ds[j] + '").');
+        }
+      }
+    }
+    if (ten.indexOf(tenCot(TEN_SHEET_SHOPEE)) >= 0) return { loai: 'SHOPEE', hoSo: null, tenSheet: TEN_SHEET_SHOPEE, thieuCot: [], cotLa: [], soCot: 0, canhBao: [] };
     return { loai: 'KHONG_RO', hoSo: null, tenSheet: '', thieuCot: [], cotLa: [], soCot: 0, canhBao: [] };
   }
 
-  /** Tên sheet nào chứng tỏ workbook là báo cáo TikTok — vỏ soát file TikTok bị thả vào thư mục Shopee (chỉ đọc tên sheet). */
-  function laSheetTikTok(dsSheet) {
+  /**
+   * Workbook có phải báo cáo TikTok không — vỏ soát file TikTok bị thả vào thư mục Shopee. Tên sheet đã biết là đủ (rẻ); `tenFile` thêm
+   * dấu hiệu phụ theo tên file (onhold/unsettled/income) cho mẫu sheet tên mới. File Shopee thật luôn có sheet `orders` → không bao giờ dính.
+   */
+  function laSheetTikTok(dsSheet, tenFile) {
     var ten = (dsSheet || []).map(tenCot);
-    return ['TIKTOK_SE_THANH_TOAN', 'TIKTOK_DA_QUYET_TOAN', 'TIKTOK_ORDER_EXPORT'].some(function (k) {
-      return ten.indexOf(tenCot(HO_SO[k].van_tay.ten_sheet)) >= 0;
+    var theoSheet = THU_TU_HO_SO.some(function (k) {
+      return tenSheetBiet(HO_SO[k].van_tay).some(function (t) { return ten.indexOf(t) >= 0; });
     });
+    if (theoSheet) return true;
+    return !!tenFile && ten.indexOf(tenCot(TEN_SHEET_SHOPEE)) < 0 && /^(onhold|unsettled|income_)/i.test(String(tenFile));
   }
 
   /** Câu chặn khi thiếu cột bắt buộc — in đúng tên cột bằng tiếng Việt như trong báo cáo (YC-50). */
@@ -326,13 +482,20 @@ var AdapterTikTok = (function () {
       '(src/adapters/AdapterTikTok.gs). Tool chưa ghi gì, file nằm nguyên chỗ cũ.';
   }
 
+  /**
+   * Chỉ số cột theo tên (kèm bí danh) ở dòng tiêu đề `dongTd`; thiếu cột bắt buộc → THIEU_COT. Gắn thêm `ci.__dongTieuDe` và
+   * `ci.__dongDuLieuDau` (giữ khoảng cách tiêu đề → dữ liệu của hồ sơ: A 1 dòng, C 2 dòng vì dòng 2 là mô tả cột).
+   */
   function chiSoCot_(bang, hs, tenFile) {
     var vt = hs.van_tay;
-    var cm = chiMuc(bang[vt.dong_tieu_de - 1] || []);
-    var thieu = vt.cot_bat_buoc.filter(function (t) { return !(tenCot(t) in cm); });
+    var dongTd = timDongTieuDe(bang, hs) || vt.dong_tieu_de;
+    var cm = chiMuc(bang[dongTd - 1] || []);
+    var thieu = vt.cot_bat_buoc.filter(function (t) { return !coCot(cm, t, hs); });
     if (thieu.length) throw loi('THIEU_COT', cauThieuCot({ hoSo: hs, thieuCot: thieu }, tenFile));
     var ci = {};
-    Object.keys(hs.cot).forEach(function (k) { ci[k] = cm[tenCot(hs.cot[k])]; });
+    Object.keys(hs.cot).forEach(function (k) { ci[k] = timCot(cm, hs.cot[k], hs); });
+    ci.__dongTieuDe = dongTd;
+    ci.__dongDuLieuDau = dongTd + (vt.dong_du_lieu_dau - vt.dong_tieu_de);
     return ci;
   }
 
@@ -357,16 +520,32 @@ var AdapterTikTok = (function () {
     var ci = chiSoCot_(bang, hs, tenFile);
     var kq = { hoSo: hs, tenFile: tenFile, soDongDoc: 0, soDonDoc: 0, tongGiaoDichKhai: null, thoiGianTai: null,
       don: [], boQua: [], loiTuKiem: [], dongTho: [], canhBao: [], thongBao: [] };
+    // Ngày tạo đơn CHỈ là mốc ghi khi hồ sơ để NGAY_TAO_DON / RTS dự phòng. Mặc định (NGAY_CHAY) nó chỉ để xếp thứ tự → TikTok đổi dạng
+    // ngày thì nhắc một dòng, KHÔNG dừng cả phần TikTok vì một cột tool không ghi.
+    var ngayLaMocGhi = hs.ngay_ghi && hs.ngay_ghi !== 'NGAY_CHAY';
+    function ngayDocDuoc(v, r) {
+      try { return ngayYMD(v, c.ngay, r); } catch (e) {
+        if (ngayLaMocGhi) throw e;
+        if (!ngayHong) ngayHong = { r: r, v: String(v == null ? '' : v).slice(0, 30) };
+        return '';
+      }
+    }
 
-    // Ô khai của chính báo cáo (dòng 2 "Thời gian tải xuống", dòng 3 "Tổng số giao dịch") — tìm theo NHÃN ở cột A.
+    // Ô khai của chính báo cáo ("Thời gian tải xuống", "Tổng số giao dịch") — tìm theo NHÃN ở cột A, ở dòng mong đợi trước rồi mọi dòng
+    // TRÊN dòng tiêu đề (mẫu sau có thể chèn/bớt dòng đầu).
     [['o_tong_giao_dich', 'tongGiaoDichKhai'], ['o_thoi_gian_tai', 'thoiGianTai']].forEach(function (x) {
       var d = vt[x[0]];
       if (!d) return;
-      if (tenCot(o(bang, d.dong, 0)) === tenCot(d.nhan)) kq[x[1]] = o(bang, d.dong, 1);
+      var dongs = [d.dong];
+      for (var rr = 1; rr < ci.__dongTieuDe; rr++) { if (rr !== d.dong) dongs.push(rr); }
+      for (var q = 0; q < dongs.length; q++) {
+        if (tenCot(o(bang, dongs[q], 0)) === tenCot(d.nhan)) { kq[x[1]] = o(bang, dongs[q], 1); return; }
+      }
     });
 
+    var ngayHong = null;                                // ô Ngày tạo đơn đọc không được (chỉ nhắc khi cột Ngày không dùng để ghi)
     var theoDon = {}, thuTu = [];
-    for (var r = vt.dong_du_lieu_dau; r <= bang.length; r++) {
+    for (var r = ci.__dongDuLieuDau; r <= bang.length; r++) {
       var h = bang[r - 1];
       if (Utils.laDongRong(h)) continue;
       kq.soDongDoc++;
@@ -382,7 +561,7 @@ var AdapterTikTok = (function () {
         soLuong: soNguyen(h[ci.so_luong], c.so_luong, r),
         H: t.H, I: t.I, J: t.J, K: t.K, hoan: t.hoan, thueDuong: t.thueDuong,
         Q: soNguyen(h[ci.quyet_toan], c.quyet_toan, r),
-        ngay: ngayYMD(h[ci.ngay], c.ngay, r),
+        ngay: ngayDocDuoc(h[ci.ngay], r),
         loai: ci.loai_giao_dich != null ? tenCot(h[ci.loai_giao_dich]) : hs.loai_giao_dich_don,
         lyDo: ci.ly_do_chua_quyet_toan != null ? tenCot(h[ci.ly_do_chua_quyet_toan]) : ''
       };
@@ -401,8 +580,23 @@ var AdapterTikTok = (function () {
       }
     }
 
+    if (ngayHong) {
+      kq.canhBao.push('Cột "' + c.ngay + '" có ô không đọc được ngày (dòng ' + ngayHong.r + ': "' + ngayHong.v + '") — TikTok có thể đã đổi dạng ngày. ' +
+        'Cột này KHÔNG dùng để ghi (cột Ngày trên sổ = ngày chạy tool) nên tool VẪN GHI; báo người phụ trách khi tiện.');
+    }
+
     var LOAI_DON = tenCot(hs.loai_giao_dich_don);
     var LY_DO_TREO = (hs.ly_do_treo || []).map(tenCot);
+    var laTreo = function (ly) { return !!ly && (LY_DO_TREO.indexOf(ly) >= 0 || chuaTuKhoa(ly, hs.ly_do_treo_tu_khoa)); };
+    // Lý do chưa gặp bao giờ (không thuộc danh sách bình thường, không khớp mẫu trả hàng) → NHẮC để người phụ trách biết TikTok đổi chữ.
+    if (hs.ly_do_binh_thuong) {
+      var biet = hs.ly_do_binh_thuong.map(tenCot), la = {};
+      thuTu.forEach(function (ma) { theoDon[ma].forEach(function (d) { if (d.lyDo && biet.indexOf(d.lyDo) < 0 && !laTreo(d.lyDo)) la[d.lyDo] = (la[d.lyDo] || 0) + 1; }); });
+      Object.keys(la).forEach(function (t) {
+        kq.thongBao.push('Lý do chưa quyết toán MỚI chưa gặp: "' + t + '" (' + la[t] + ' dòng) — tool coi là bình thường, KHÔNG tô vàng. ' +
+          'Nếu đây là đơn trả hàng/hoàn tiền thì báo người phụ trách thêm vào hồ sơ (src/adapters/AdapterTikTok.gs).');
+      });
+    }
     thuTu.forEach(function (ma, viTri) {
       var ds = theoDon[ma];
       var t = { H: 0, I: 0, J: 0, K: 0 }, Q = 0;
@@ -416,7 +610,7 @@ var AdapterTikTok = (function () {
       // rồi TÔ VÀNG + ghi lý do vào cột Note để người dùng soát tay. Tool không bao giờ sửa dòng đã ghi nên phần chỉnh tay không bị đè.
       // Việc của tool là đẩy lên ĐỦ ĐƠN, ĐỦ THÔNG TIN; không ai yêu cầu tự động 100%.
       var cb = [];
-      var treo = ds.filter(function (d) { return LY_DO_TREO.indexOf(d.lyDo) >= 0; })[0];
+      var treo = ds.filter(function (d) { return laTreo(d.lyDo); })[0];
       if (treo) cb.push('"' + treo.lyDo + '" — khách đang đòi trả hàng/hoàn tiền');
       if (ds.every(function (d) { return d.H - d.hoan === 0; })) cb.push('Tổng phụ trước giảm giá = 0 — dấu hiệu ĐƠN HỦY');
       else if (ds.every(function (d) { return d.H === 0; })) cb.push('đã hoàn tiền TOÀN BỘ — doanh thu ròng 0');
@@ -499,7 +693,7 @@ var AdapterTikTok = (function () {
       throw loi('DOC_HUT', 'File "' + tenFile + '": vùng dữ liệu khai ' + soDongKhai + ' dòng nhưng tool đọc được ' + bang.length + ' dòng. Tool KHÔNG ghi gì.');
     }
     var kq = { soDongDoc: 0, soDon: 0, theoMa: {}, canhBao: [] };
-    for (var r = vt.dong_du_lieu_dau; r <= bang.length; r++) {
+    for (var r = ci.__dongDuLieuDau; r <= bang.length; r++) {
       var h = bang[r - 1];
       if (Utils.laDongRong(h)) continue;
       var ma = maDon(h[ci.ma_don], r);
@@ -529,7 +723,7 @@ var AdapterTikTok = (function () {
     var kq = { soDongDoc: 0, soDongDonHang: 0, soDongKhac: 0, loaiKhac: {}, don: [], doiChieu: [], canhBao: [] };
     var tong = {};
     var theo = {}, thuTu = [];
-    for (var r = vt.dong_du_lieu_dau; r <= bang.length; r++) {
+    for (var r = ci.__dongDuLieuDau; r <= bang.length; r++) {
       var h = bang[r - 1];
       if (Utils.laDongRong(h)) continue;
       kq.soDongDoc++;

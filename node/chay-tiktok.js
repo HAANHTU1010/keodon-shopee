@@ -103,7 +103,7 @@ function soatThaNhamSan(o) {
     xlsxTrong(d).forEach((f) => {
       let ten = [];
       try { ten = XLSX.readFile(path.join(d, f), { bookSheets: true }).SheetNames; } catch (e) { return; }   // file hỏng: luồng Shopee báo như cũ
-      if (AT.laSheetTikTok(ten)) {
+      if (AT.laSheetTikTok(ten, f)) {
         viPham.push('"' + f + '" là BÁO CÁO TIKTOK nhưng đang nằm trong thư mục gian Shopee "' + path.basename(d) + '" → chuyển sang thư mục "' +
           path.basename(thuMucTikTok(cv)) + '"');
       }
@@ -114,7 +114,7 @@ function soatThaNhamSan(o) {
     let nd;
     try {
       const wb = moWorkbook(path.join(dTT, f));
-      nd = AT.nhanDien(wb.tenSheet, wb.bang);
+      nd = AT.nhanDien(wb.tenSheet, wb.bang, f);
       nd.dsSheet = wb.tenSheet;
     } catch (e) {
       viPham.push('"' + f + '" trong thư mục "' + path.basename(dTT) + '" không mở được (' + String(e && e.message).slice(0, 80) + ')');
@@ -137,10 +137,18 @@ function soatThaNhamSan(o) {
 
 // ==================================================================== tiện ích chạy
 
-/** 'yyyy-MM-dd HH:mm:ss' (giờ Việt Nam, như TikTok ghi "Thời gian tải xuống") → mili-giây; không đọc được → null. */
+/**
+ * "Thời gian tải xuống" của TikTok → mili-giây; không đọc được → null. Hai mẫu đã gặp:
+ *   'yyyy-MM-dd HH:mm:ss'          (tới 11/12/2026, ngầm giờ Việt Nam)
+ *   'yyyy/MM/dd HH:mm:ss UTC+7'    (từ 18/12/2026, ghi rõ múi giờ — đọc đúng múi ghi trong ô, thiếu thì coi là +7)
+ * Đọc hỏng = mất câu nhắc "báo cáo cũ" và thứ tự ưu tiên giữa nhiều báo cáo cùng lượt (2.10.0 đọc hỏng mẫu mới mà không báo gì).
+ */
 function msGioVN(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s == null ? '' : s).trim());
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - 7 * 3600 * 1000 : null;
+  const m = /^(\d{4})[-/](\d{2})[-/](\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(?:UTC|GMT)?\s*([+-])(\d{1,2})(?::?(\d{2}))?)?/i
+    .exec(String(s == null ? '' : s).trim());
+  if (!m) return null;
+  const lech = m[7] ? (m[7] === '-' ? -1 : 1) * (+m[8] * 60 + +(m[9] || 0)) : 7 * 60;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) - lech * 60 * 1000;
 }
 
 /**
@@ -226,7 +234,7 @@ async function chayTikTok(o) {
   for (const f of xlsxTrong(thuMuc)) {
     const tep = path.join(thuMuc, f);
     const wb = moWorkbook(tep);
-    const nd = AT.nhanDien(wb.tenSheet, wb.bang);
+    const nd = AT.nhanDien(wb.tenSheet, wb.bang, f);
     const dungC = hoSo.ngay_ghi === 'RTS_ORDER_EXPORT';
     if (nd.thieuCot.length) {
       // Chỉ file tool DÙNG mới chặn; file nhận ra mà bản này không dùng (B, C khi cột A = ngày chạy) thì nhắc.
@@ -259,7 +267,7 @@ async function chayTikTok(o) {
     nd.canhBao.forEach((c) => noi('  ! ' + f + ': ' + c));
   }
   if (!dsA.length) {
-    noi('Không có báo cáo "Sẽ thanh toán" (Onhold-unsettled-orders…) nào — TikTok chưa ghi gì. Tool chỉ ghi từ báo cáo đó; file khác nằm nguyên chỗ cũ.');
+    noi('Không có báo cáo "Sẽ thanh toán" (onhold_… hoặc Onhold-unsettled-orders…) nào — TikTok chưa ghi gì. Tool chỉ ghi từ báo cáo đó; file khác nằm nguyên chỗ cũ.');
     ghiLog(fileLog, ['KÉO ĐƠN TIKTOK SHOP — ' + lop.Utils.dinhDangNgayGio(gioVN)].concat(dong));
     kq.fileLog = fileLog;
     return kq;
@@ -484,6 +492,6 @@ async function chayTikTok(o) {
 }
 
 module.exports = {
-  TEN_THU_MUC_MAC_DINH, GIO_BAO_CAO_CU,
+  TEN_THU_MUC_MAC_DINH, GIO_BAO_CAO_CU, msGioVN,
   bangDayDu, moWorkbook, xlsxTrong, thuMucTikTok, taoThuMuc, coFile, soatThaNhamSan, soatMaDonTrenSo, chayTikTok
 };

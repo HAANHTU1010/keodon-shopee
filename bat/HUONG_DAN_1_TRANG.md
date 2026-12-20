@@ -73,7 +73,7 @@ Bấm lại `4_CHAY_TOOL.bat` bao nhiêu lần cũng được. Đơn đã ghi s�
 
 ## TikTok Shop — mỗi ngày, hai bước
 
-1. Trên TikTok Seller Center, vào **Tài chính → Giao dịch → tab đơn hàng chưa quyết toán**, bấm **Xuất**, chọn khoảng **từ ngày 1 của tháng đến hôm nay**, tải file về. File tên bắt đầu bằng `Onhold-unsettled-orders...`
+1. Trên TikTok Seller Center, vào **Tài chính → Giao dịch → tab đơn hàng chưa quyết toán**, bấm **Xuất**, chọn khoảng **từ ngày 1 của tháng đến hôm nay**, tải file về. File tên bắt đầu bằng `onhold_...` (file xuất trước 18/12/2026 tên `Onhold-unsettled-orders...` — tool đọc được cả hai)
 2. Thả file vào `1_THA_FILE_XUAT\TikTok Shop\` rồi bấm đúp **`4_CHAY_TOOL.bat`** như mọi ngày. Một lượt chạy làm cả Shopee lẫn TikTok.
 
 Lấy khoảng thời gian rộng không sao: đơn đã ghi rồi tool tự bỏ qua, **không bao giờ ghi trùng**. Lấy hẹp quá mới là sót đơn.
