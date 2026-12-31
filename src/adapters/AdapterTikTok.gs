@@ -69,6 +69,23 @@
  *   · file trông như báo cáo "Sẽ thanh toán" (tên file onhold/unsettled, hoặc có nhãn "Thời gian tải xuống"/"Tổng số giao dịch") mà
  *     thiếu cột → lỗi THIEU_COT chỉ chặn phần TikTok, BỐN GIAN SHOPEE VẪN CHẠY — không còn bị coi là "thả nhầm sàn".
  *   Hàng rào an toàn GIỮ NGUYÊN: thiếu cột bắt buộc → dừng TikTok; tự kiểm lệch 1 đ → dừng TikTok; đọc hụt so với ô khai → dừng.
+ *
+ * HAI THAY ĐỔI CUỐI 12/2026 (đo 31/12/2026, bản 2.10.2):
+ *   · "TỔNG PHÍ" CÓ THỂ DƯƠNG ở đơn bình thường: khách tự trả phí ship thì TikTok TẠM CỘNG khoản đó vào "Phí vận chuyển ước tính của người
+ *     bán" (dương) khi đơn còn "Chờ giao hàng", chưa trừ phí ship thật. Đơn giá thấp mà ship cao → khoản cộng lớn hơn mọi phí → Tổng phí > 0.
+ *     2.10.1 coi "phí dương" là đổi cách ghi tiền và dừng cả báo cáo vì MỘT đơn. Nay phí ròng âm KHÔNG tự nó là lỗi: phép tự kiểm
+ *     h − i − j − k = quyết toán vẫn bắt được TikTok đảo dấu cột phí. Giải thích được bằng khoản ship → một dòng nhật ký;
+ *     không giải thích được → vẫn ghi, tô vàng + Note. Thuế dương, giảm giá ngược dấu, lệch tiền → theo ngưỡng ở khối CHỊU LỖI dưới đây.
+ *   · Cột "Thuế TNCN do TikTok Shop khấu trừ" đổi tên thành "Thuế TNCN/TNDN do TikTok Shop khấu trừ" → `BI_DANH_CHUNG`.
+ * CHỊU LỖI (chủ dự án yêu cầu 31/12: "file nào cũng chạy được", không để một chỗ lạ dừng cả báo cáo):
+ *   · cột tool KHÔNG cần để ghi (`cot_phu`: thuế, doanh thu, ngày tạo, ID SKU) thiếu/đổi tên → nhắc, vẫn ghi. Thuế triệt tiêu trong phép tự
+ *     kiểm (j = −phí − k) nên thiếu nó phép tự kiểm vẫn nguyên giá trị;
+ *   · cột cần dùng bị đổi tên NHẸ → `doTenGan` tự nhận khi chỉ có đúng một cột lạ gần giống và không khác chữ đổi nghĩa; cột tiền nhận
+ *     nhầm thì phép tự kiểm lệch hàng loạt → dừng;
+ *   · VÀI đơn lệch tiền (≤ 10% số đơn, tối thiểu 1) → ghi đúng số TikTok trả, TÔ VÀNG + Note; lệch NHIỀU hơn = TikTok đổi cách tính → DỪNG.
+ *     Đè luật BA 16/9 "một đơn lệch là dừng cả phần TikTok";
+ *   · giao dịch không phải đơn hàng (điều chỉnh, quảng cáo) để trống số lượng/tiền → bỏ qua đúng dòng đó, không dừng;
+ *   · một file hỏng trong nhiều file → `chay-tiktok.js` ghi các file tốt, file hỏng nằm lại, mã thoát 1.
  */
 var AdapterTikTok = (function () {
 
@@ -118,6 +135,14 @@ var AdapterTikTok = (function () {
     thue_tncn: 'Thuế TNCN do TikTok Shop khấu trừ'                // ÂM
   };
 
+  /**
+   * Bí danh tên cột dùng CHUNG cho báo cáo A và B (tên gốc → [tên khác]). TikTok đổi tên một cột tool dùng thì thêm tên mới vào đây.
+   * Tên trong bí danh tự được coi là cột đã biết (không nhắc "cột lạ").
+   */
+  var BI_DANH_CHUNG = {
+    'Thuế TNCN do TikTok Shop khấu trừ': ['Thuế TNCN/TNDN do TikTok Shop khấu trừ']   // file tải 31/12/2026
+  };
+
   /** HỒ SƠ SÀN — khung BA chốt, tên cột đo từ file thật. Thêm sàn/báo cáo mới là thêm một hồ sơ, không thêm nhánh rẽ. */
   var HO_SO = {
     TIKTOK_SE_THANH_TOAN: {
@@ -136,16 +161,17 @@ var AdapterTikTok = (function () {
         o_tong_giao_dich: { dong: 3, nhan: 'Tổng số giao dịch' },
         o_thoi_gian_tai: { dong: 2, nhan: 'Thời gian tải xuống' },
         cot_bat_buoc: [
-          'ID đơn hàng/điều chỉnh', 'Ngày tạo đơn hàng', 'ID SKU', 'Tên SKU',
-          'Tên sản phẩm', 'Số lượng', 'Tổng doanh thu', 'Tổng phụ trước giảm giá',
+          'ID đơn hàng/điều chỉnh', 'Tên SKU',
+          'Tên sản phẩm', 'Số lượng', 'Tổng phụ trước giảm giá',
           'Giảm giá của người bán', 'Tổng phí',
-          'Thuế GTGT do TikTok Shop khấu trừ', 'Thuế TNCN do TikTok Shop khấu trừ',
           'Số tiền quyết toán ước tính',
           'Tổng phụ hoàn tiền trước giảm giá của người bán', 'Khoản hoàn tiền giảm giá của người bán',
           // Hai cột này KHÔNG có trong danh sách của đề bài nhưng PHẢI bắt buộc: vế (c) của D-83 ("Đang chờ hoàn tất trả hàng/hoàn tiền")
           // và phép lọc 'Đơn hàng' đọc chúng. Thiếu mà vẫn chạy là luật tắt LẶNG — đơn đang trả hàng vào sổ, trừ kho oan.
           'Loại giao dịch', 'Lý do chưa quyết toán'
-        ]
+        ],
+        // Có thì dùng (đối chiếu, xếp thứ tự), thiếu thì chỉ nhắc — không cột nào quyết định thứ được ghi lên sổ (2.10.2).
+        cot_phu: ['Ngày tạo đơn hàng', 'ID SKU', 'Tổng doanh thu', 'Thuế GTGT do TikTok Shop khấu trừ', 'Thuế TNCN do TikTok Shop khấu trừ']
       },
       cot: {
         ma_don: 'ID đơn hàng/điều chỉnh',               // CHUỖI 18 chữ số
@@ -158,6 +184,7 @@ var AdapterTikTok = (function () {
         tien_truoc_giam: COT_TIEN.tien_truoc_giam, hoan_truoc_giam: COT_TIEN.hoan_truoc_giam,
         giam_gia_shop: COT_TIEN.giam_gia_shop, hoan_giam_gia_shop: COT_TIEN.hoan_giam_gia_shop,
         tong_phi: COT_TIEN.tong_phi, thue_gtgt: COT_TIEN.thue_gtgt, thue_tncn: COT_TIEN.thue_tncn,
+        van_chuyen_tam: 'Phí vận chuyển ước tính của người bán',  // KHÔNG bắt buộc: chỉ để giải thích "Tổng phí" dương (2.10.2)
         quyet_toan: 'Số tiền quyết toán ước tính',        // → cột H "Tổng Tiền SP" (chủ dự án 19/9) + vế phải của TỰ KIỂM
         loai_giao_dich: 'Loại giao dịch',                 // BẮT BUỘC: chỉ nhận 'Đơn hàng'
         ly_do_chua_quyet_toan: 'Lý do chưa quyết toán'    // BẮT BUỘC: vế (c) của D-83
@@ -168,8 +195,7 @@ var AdapterTikTok = (function () {
       ly_do_treo_tu_khoa: ['trả hàng', 'hoàn tiền', 'hoàn hàng', 'return', 'refund'],
       // Lý do đã gặp, BÌNH THƯỜNG (không tô vàng). Lý do ngoài danh sách này và không khớp mẫu trả hàng → nhắc trong nhật ký, vẫn không tô vàng.
       ly_do_binh_thuong: ['Đang chờ giao kiện hàng', 'Đã giao đơn hàng và đang chờ quyết toán', 'Chờ giao hàng'],
-      // Bí danh tên cột: TikTok đổi tên một cột tool dùng thì thêm tên mới vào đây (tên gốc → [tên khác]) — không sửa chỗ nào khác.
-      bi_danh: {},
+      bi_danh: BI_DANH_CHUNG,
       phi_va_giam_gia_mang_dau_am: true,
       phi_phan_bo_theo_dong: true,
       dinh_dang_ngay: 'yyyy/MM/dd',
@@ -212,6 +238,7 @@ var AdapterTikTok = (function () {
         giam_gia_shop: COT_TIEN.giam_gia_shop, hoan_giam_gia_shop: COT_TIEN.hoan_giam_gia_shop,
         tong_phi: COT_TIEN.tong_phi, thue_gtgt: COT_TIEN.thue_gtgt, thue_tncn: COT_TIEN.thue_tncn
       },
+      bi_danh: BI_DANH_CHUNG,
       loai_giao_dich_don: 'Đơn hàng',                    // bỏ 36 dòng "GMV thanh toán cho Quảng cáo TikTok"
       tao_dong_moi: false,                                // KHÔNG BAO GIỜ: không có ID SKU / Số lượng / Tên sản phẩm
       // INV-1b (D-81) — cập nhật 4 ô H I J K của đơn DO TOOL GHI. HOÃN SANG ĐỢT 5 (D-88). Công tắc TẮT.
@@ -256,7 +283,38 @@ var AdapterTikTok = (function () {
     for (var i = 0; i < bd.length; i++) { if (tenCot(bd[i]) in cm) return cm[tenCot(bd[i])]; }
     var thuong = [k].concat(bd.map(tenCot)).map(function (x) { return x.toLowerCase(); });
     var gap = Object.keys(cm).filter(function (t) { return thuong.indexOf(t.toLowerCase()) >= 0; });
+    if (!gap.length) { var gan = doTenGan(cm, k, hs); return gan === null ? undefined : cm[gan]; }
     return gap.length === 1 ? cm[gap[0]] : undefined;
+  }
+
+  /** Ngưỡng giống nhau (hệ số Dice trên tập chữ) để tự nhận một cột đổi tên. */
+  var NGUONG_TEN_GAN = 0.75;
+  /** Chữ làm ĐỔI NGHĨA cột: có ở tên này mà không có ở tên kia thì không bao giờ coi là cùng cột ("Số lượng" ≠ "Số lượng hoàn"). */
+  var CHU_DOI_NGHIA = ['hoàn', 'trả', 'giảm', 'trước', 'sau', 'hủy', 'huỷ', 'phụ', 'phí', 'thuế', 'chưa', 'không', 'đã', 'ngày', 'id', 'tên', 'loại', 'gtgt', 'tncn'];
+
+  function tapChu(s) {
+    var m = {};
+    tenCot(s).toLowerCase().split(/[\s\/,.()\-:;]+/).forEach(function (x) { if (x) m[x] = 1; });
+    return m;
+  }
+
+  function doGiong(a, b) {
+    var A = tapChu(a), B = tapChu(b), ka = Object.keys(A), kb = Object.keys(B);
+    if (CHU_DOI_NGHIA.some(function (x) { return !!A[x] !== !!B[x]; })) return 0;
+    var chung = ka.filter(function (x) { return B[x]; }).length;
+    return ka.length + kb.length ? 2 * chung / (ka.length + kb.length) : 0;
+  }
+
+  /**
+   * Cột bị TikTok đổi tên nhẹ: trả tên cột LẠ (chưa từng biết) duy nhất đủ giống `ten`; không có hoặc có từ hai trở lên → null (không đoán).
+   * Chỉ áp cho hồ sơ có `tieu_de_da_biet` (báo cáo A), vì phải biết cột nào là lạ.
+   */
+  function doTenGan(cm, ten, hs) {
+    if (!hs || !hs.tieu_de_da_biet || hs.do_ten_gan === false) return null;
+    var biet = {};
+    hs.tieu_de_da_biet.forEach(function (t) { biet[tenCot(t).toLowerCase()] = 1; });
+    var gan = Object.keys(cm).filter(function (t) { return !biet[t.toLowerCase()] && doGiong(ten, t) >= NGUONG_TEN_GAN; });
+    return gan.length === 1 ? gan[0] : null;
   }
 
   function coCot(cm, ten, hs) { return timCot(cm, ten, hs) !== undefined; }
@@ -306,7 +364,7 @@ var AdapterTikTok = (function () {
   /** Bẫy 2: số nguyên CHẶT từ ô báo cáo. Ô số của Excel (file bị mở-lưu) vẫn nhận nếu là số nguyên. */
   function soNguyen(v, ten, soDong) {
     if (typeof v === 'number' && isFinite(v) && Math.floor(v) === v) return v;
-    var s = Utils.nfc(v == null ? '' : v).trim();
+    var s = Utils.nfc(v == null ? '' : v).trim().replace(/\.0+$/, '');         // "234405.00" là số nguyên, không mơ hồ
     if (/^[+-]?\d+$/.test(s)) return Number(s);
     throw loi('SO_KHONG_HOP_LE', 'Dòng ' + soDong + ', cột "' + ten + '": "' + s.slice(0, 30) + '" không phải số nguyên — báo cáo TikTok ghi ' +
       'tiền là chuỗi chữ số, không có dấu phân cách, không số lẻ. File có thể đã bị mở rồi lưu lại bằng Excel: xuất lại từ TikTok.');
@@ -348,6 +406,9 @@ var AdapterTikTok = (function () {
     return m[3] + '-' + m[2] + '-' + m[1];
   }
 
+  /** Ô không có giá trị: rỗng, hoặc ký hiệu trống TikTok dùng ("/" ở cột ngày, "-"). */
+  function laOTrong(v) { return v == null || /^[\/\-–—]*$/.test(String(v).trim()); }
+
   function o(bang, dong, cot) { var h = bang[dong - 1]; return h ? h[cot] : undefined; }
 
   /**
@@ -355,7 +416,8 @@ var AdapterTikTok = (function () {
    * `ci` = chỉ số cột, `c` = tên cột (để báo lỗi).
    */
   function tienDong(h, ci, c, r) {
-    var n = function (k) { return soNguyen(h[ci[k]], c[k], r); };
+    // Ô tiền TRỐNG ('' · '/' · '-') = 0: sai thì phép tự kiểm bắt. Cột thuế vắng = 0 (triệt tiêu trong phép tự kiểm).
+    var n = function (k) { return laOTrong(h[ci[k]]) ? 0 : soNguyen(h[ci[k]], c[k], r); };
     var G = n('thue_gtgt'), T = n('thue_tncn');
     var K = -(G + T);
     return {
@@ -394,7 +456,20 @@ var AdapterTikTok = (function () {
     if (hs.tieu_de_da_biet) {
       var biet = {};
       hs.tieu_de_da_biet.forEach(function (t) { biet[tenCot(t)] = 1; });
+      Object.keys(hs.bi_danh || {}).forEach(function (k) { hs.bi_danh[k].forEach(function (t) { biet[tenCot(t)] = 1; }); });
       cotLa = tieuDe.filter(function (t) { return t && !biet[t]; });
+    }
+    // Cột nhận nhờ tên gần giống: nói rõ, và không gọi nó là cột lạ nữa.
+    vt.cot_bat_buoc.concat(vt.cot_phu || []).forEach(function (c) {
+      var i = timCot(cm, c, hs);
+      if (i === undefined || cotLa.indexOf(tieuDe[i]) < 0 || tieuDe[i].toLowerCase() === tenCot(c).toLowerCase()) return;
+      cotLa.splice(cotLa.indexOf(tieuDe[i]), 1);
+      canhBao.push('TikTok đổi tên cột "' + c + '" thành "' + tieuDe[i] + '" — tool TỰ NHẬN và vẫn đọc. Báo người phụ trách khi tiện.');
+    });
+    var thieuPhu = (vt.cot_phu || []).filter(function (c) { return !coCot(cm, c, hs); });
+    if (thieuPhu.length && !thieu.length) {
+      canhBao.push('Báo cáo không còn cột ' + thieuPhu.map(function (t) { return '"' + t + '"'; }).join(', ') +
+        ' — các cột này không dùng để ghi sổ nên tool VẪN GHI. Báo người phụ trách khi tiện.');
     }
     if (cotLa.length) {
       canhBao.push('Báo cáo có ' + cotLa.length + ' cột lạ: ' + cotLa.slice(0, 5).map(function (t) { return '"' + t + '"'; }).join(', ') +
@@ -524,6 +599,7 @@ var AdapterTikTok = (function () {
     // ngày thì nhắc một dòng, KHÔNG dừng cả phần TikTok vì một cột tool không ghi.
     var ngayLaMocGhi = hs.ngay_ghi && hs.ngay_ghi !== 'NGAY_CHAY';
     function ngayDocDuoc(v, r) {
+      if (ci.ngay == null && !ngayLaMocGhi) return '';          // không còn cột ngày: `nhanDien` đã nhắc
       try { return ngayYMD(v, c.ngay, r); } catch (e) {
         if (ngayLaMocGhi) throw e;
         if (!ngayHong) ngayHong = { r: r, v: String(v == null ? '' : v).slice(0, 30) };
@@ -543,13 +619,33 @@ var AdapterTikTok = (function () {
       }
     });
 
+    /** Khoản ship TikTok tạm cộng cho shop (> 0) ở dòng này; cột vắng / ô trống / không phải số → 0 (coi như không giải thích được). */
+    function khoanShipTam(h) {
+      var v = ci.van_chuyen_tam == null ? NaN : Number(h[ci.van_chuyen_tam]);
+      return v > 0 ? v : 0;
+    }
+
+    var phiDuongDoShip = [];                            // đơn "Tổng phí" dương vì khoản ship tạm cộng — chỉ để in nhật ký
     var ngayHong = null;                                // ô Ngày tạo đơn đọc không được (chỉ nhắc khi cột Ngày không dùng để ghi)
     var theoDon = {}, thuTu = [];
+    // TikTok đổi luôn CHỮ "Đơn hàng" ở cột Loại giao dịch → không dòng nào khớp → bỏ hết mà không ai biết. Khi đó: dòng có tên hàng + số lượng
+    // > 0 là đơn hàng, và nhắc. Còn ít nhất một dòng "Đơn hàng" thì giữ luật cũ (loại khác là điều chỉnh/quảng cáo).
+    var LOAI_DON = tenCot(hs.loai_giao_dich_don);
+    var coLoaiDon = false, loaiMoi = {};
+    for (var q0 = ci.__dongDuLieuDau; q0 <= bang.length && !coLoaiDon; q0++) coLoaiDon = tenCot((bang[q0 - 1] || [])[ci.loai_giao_dich]) === LOAI_DON;
     for (var r = ci.__dongDuLieuDau; r <= bang.length; r++) {
       var h = bang[r - 1];
       if (Utils.laDongRong(h)) continue;
       kq.soDongDoc++;
       var ma = maDon(h[ci.ma_don], r);
+      var loai = tenCot(h[ci.loai_giao_dich]);
+      if (!coLoaiDon && tenCot(h[ci.ten_tren_san]) && Number(h[ci.so_luong]) > 0) { loaiMoi[loai] = (loaiMoi[loai] || 0) + 1; loai = LOAI_DON; }
+      if (ma && loai !== LOAI_DON) {
+        // Giao dịch điều chỉnh/quảng cáo: không có tên hàng, số lượng (có khi cả tiền) → chỉ giữ để báo "bỏ qua", KHÔNG đọc chặt các ô.
+        if (!theoDon[ma]) { theoDon[ma] = []; thuTu.push(ma); }
+        theoDon[ma].push({ soDong: r, loai: loai, lyDo: '', H: 0, I: 0, J: 0, K: 0, hoan: 0, Q: 0, shipTam: 0 });
+        continue;
+      }
       if (!ma) { kq.canhBao.push('Dòng ' + r + ': không có mã đơn → bỏ qua dòng này'); continue; }
       if (!/^\d{15,20}$/.test(ma)) throw loi('MA_DON_LA', 'Dòng ' + r + ': mã đơn "' + ma.slice(0, 30) + '" không phải chuỗi chữ số của TikTok. Tool chưa ghi gì.');
       var t = tienDong(h, ci, c, r);
@@ -560,9 +656,10 @@ var AdapterTikTok = (function () {
         idSku: Utils.nfc(h[ci.ma_sku_ghi_chu] == null ? '' : h[ci.ma_sku_ghi_chu]).trim(),
         soLuong: soNguyen(h[ci.so_luong], c.so_luong, r),
         H: t.H, I: t.I, J: t.J, K: t.K, hoan: t.hoan, thueDuong: t.thueDuong,
-        Q: soNguyen(h[ci.quyet_toan], c.quyet_toan, r),
+        Q: laOTrong(h[ci.quyet_toan]) ? 0 : soNguyen(h[ci.quyet_toan], c.quyet_toan, r),   // trống = chưa tính phí → 0, tô vàng ở dưới
+        shipTam: khoanShipTam(h),
         ngay: ngayDocDuoc(h[ci.ngay], r),
-        loai: ci.loai_giao_dich != null ? tenCot(h[ci.loai_giao_dich]) : hs.loai_giao_dich_don,
+        loai: loai,
         lyDo: ci.ly_do_chua_quyet_toan != null ? tenCot(h[ci.ly_do_chua_quyet_toan]) : ''
       };
       kq.dongTho.push({ maDon: ma, soDong: r, ngay: dong.ngay, H: dong.H, I: dong.I, J: dong.J, K: dong.K, Q: dong.Q });
@@ -585,7 +682,10 @@ var AdapterTikTok = (function () {
         'Cột này KHÔNG dùng để ghi (cột Ngày trên sổ = ngày chạy tool) nên tool VẪN GHI; báo người phụ trách khi tiện.');
     }
 
-    var LOAI_DON = tenCot(hs.loai_giao_dich_don);
+    if (Object.keys(loaiMoi).length) {
+      kq.canhBao.push('Cột "' + c.loai_giao_dich + '" không còn chữ "' + LOAI_DON + '" (nay là ' + Object.keys(loaiMoi).map(function (t) { return '"' + t + '"'; }).join(', ') +
+        ') — tool coi dòng có tên hàng và số lượng là đơn hàng, VẪN GHI. Báo người phụ trách khi tiện.');
+    }
     var LY_DO_TREO = (hs.ly_do_treo || []).map(tenCot);
     var laTreo = function (ly) { return !!ly && (LY_DO_TREO.indexOf(ly) >= 0 || chuaTuKhoa(ly, hs.ly_do_treo_tu_khoa)); };
     // Lý do chưa gặp bao giờ (không thuộc danh sách bình thường, không khớp mẫu trả hàng) → NHẮC để người phụ trách biết TikTok đổi chữ.
@@ -597,6 +697,8 @@ var AdapterTikTok = (function () {
           'Nếu đây là đơn trả hàng/hoàn tiền thì báo người phụ trách thêm vào hồ sơ (src/adapters/AdapterTikTok.gs).');
       });
     }
+    // Đơn bình thường lệch tự kiểm: gom lại, đếm xong mới quyết (vài đơn → ghi + tô vàng; hàng loạt → dừng).
+    var lech = [], soDonBan = 0;
     thuTu.forEach(function (ma, viTri) {
       var ds = theoDon[ma];
       var t = { H: 0, I: 0, J: 0, K: 0 }, Q = 0;
@@ -606,6 +708,7 @@ var AdapterTikTok = (function () {
       var khac = ds.filter(function (d) { return d.loai !== LOAI_DON; })[0];
       if (khac) return boQua('KHONG_PHAI_DON_HANG', 'Loại giao dịch "' + khac.loai + '"');
 
+      soDonBan++;
       // CHỦ DỰ ÁN CHỐT 16/9 sáng (đè D-83 "bỏ đơn"): CÓ ĐƠN LÀ GHI — hủy, hoàn, chưa chốt tiền đều ghi đủ dòng và đủ số như báo cáo,
       // rồi TÔ VÀNG + ghi lý do vào cột Note để người dùng soát tay. Tool không bao giờ sửa dòng đã ghi nên phần chỉnh tay không bị đè.
       // Việc của tool là đẩy lên ĐỦ ĐƠN, ĐỦ THÔNG TIN; không ai yêu cầu tự động 100%.
@@ -620,17 +723,23 @@ var AdapterTikTok = (function () {
       // quyết toán", "Đang chờ giao kiện hàng"…) — gắn hết thì cả sổ vàng khè, mà hàng rào tiền (TU_KIEM_LECH) cũng tắt theo vì
       // không còn đơn nào "bình thường". Chỉ đúng một lý do là dấu hiệu thật: "Đang chờ hoàn tất trả hàng/hoàn tiền" (xử ở trên).
 
-      var duongLa = ds.some(function (d) { return d.thueDuong; }) || t.I < 0 || t.J < 0 || t.K < 0;
+      // Phí ròng âm (t.J < 0, "Tổng phí" dương) KHÔNG nằm ở đây từ 2.10.2: xem khối "HAI THAY ĐỔI CUỐI 12/2026" đầu file.
+      var duongLa = ds.some(function (d) { return d.thueDuong; }) || t.I < 0 || t.K < 0;
       var lechTuKiem = t.H - t.I - t.J - t.K !== Q;
       if (duongLa || lechTuKiem) {
         // Câu nói theo TÊN CỘT BÁO CÁO, không theo H/I/J/K của sổ: từ 19/9 ô H trên sổ đã là số quyết toán, I/J/K trống.
         var cauTien = duongLa
           ? 'sau khi đổi dấu: giảm giá người bán ' + t.I + ' · phí ' + t.J + ' · thuế ' + t.K + ' — có khoản dương bất thường'
           : 'các cột tiền thành phần cộng ra ' + (t.H - t.I - t.J - t.K) + ' ≠ "Số tiền quyết toán ước tính" ' + Q;
-        // Đơn BÌNH THƯỜNG mà tiền không khớp → DỪNG cả phần TikTok (luật tiền của BA, không ghi số sai).
+        // Đơn BÌNH THƯỜNG mà tiền không khớp → tính vào `lech`: vài đơn thì ghi + tô vàng, hàng loạt thì DỪNG (luật 31/12, dưới vòng lặp).
         // Đơn đã có dấu bất thường (hủy/hoàn/chưa chốt phí) thì tiền lệch là chuyện của chính nó → vẫn ghi, tô vàng, ghi rõ ở Note.
-        if (!cb.length) { kq.loiTuKiem.push({ maDon: ma, chiTiet: cauTien }); return; }
+        if (!cb.length) lech.push({ maDon: ma, chiTiet: cauTien });
         cb.push('tiền trong báo cáo không khớp phép tự kiểm (' + cauTien + ')');
+      } else if (t.J < 0) {
+        // Tiền khớp từng đồng mà phí ròng lại là khoản CỘNG cho shop: do ship tạm cộng thì bình thường, không thì để người soát tay.
+        var shipTam = ds.reduce(function (s, d) { return s + d.shipTam; }, 0);
+        if (t.J + shipTam >= 0) phiDuongDoShip.push(ma + ' (ship +' + shipTam + ')');
+        else cb.push('TikTok ghi phí là khoản CỘNG ' + (-t.J) + ' đ, không phải do phí ship khách trả — kiểm lại số tiền đơn này');
       }
 
       // LUẬT TIỀN 19/9 (chủ dự án): ghi đúng con số TikTok trả về — H = Σ "Số tiền quyết toán ước tính", I/J/K KHÔNG có khóa → ô trống.
@@ -641,12 +750,25 @@ var AdapterTikTok = (function () {
         dong: ds.map(function (d) { return { tenListing: d.tenListing, tenPhanLoai: d.tenPhanLoai, soLuong: d.soLuong, idSku: d.idSku, H: d.H, I: d.I, J: d.J, K: d.K, Q: d.Q }; })
       });
     });
+    if (lech.length > nguongLech(soDonBan)) {
+      kq.loiTuKiem = lech;
+      var boDi = {};
+      lech.forEach(function (x) { boDi[x.maDon] = 1; });
+      kq.don = kq.don.filter(function (d) { return !boDi[d.maDon]; });
+    }
+    if (phiDuongDoShip.length) {
+      kq.thongBao.push(phiDuongDoShip.length + ' đơn có "Tổng phí" DƯƠNG vì TikTok tạm cộng phí ship khách trả, chưa trừ phí ship thật: ' +
+        phiDuongDoShip.slice(0, 5).join(', ') + (phiDuongDoShip.length > 5 ? ' …' : '') + ' — tiền khớp, tool ghi bình thường.');
+    }
     // Ngày tạo tăng dần; cùng ngày thì đơn đứng SAU trong file (cũ hơn) lên trước.
     kq.don.sort(function (a, b) { return a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : b.viTriFile - a.viTriFile; });
     return kq;
   }
 
-  /** Luật chốt: lệch tự kiểm MỘT ĐỒNG (hoặc khoản dương bất thường) là DỪNG cả phần TikTok, không ghi đơn nào. */
+  /** Số đơn lệch tự kiểm còn được coi là lẻ tẻ: 10% số đơn, tối thiểu 1; báo cáo một đơn thì 0 (không có gì để so là lẻ hay hàng loạt). */
+  function nguongLech(soDon) { return soDon <= 1 ? 0 : Math.max(1, Math.floor(soDon * 0.1)); }
+
+  /** Lệch tự kiểm HÀNG LOẠT (quá `nguongLech`) = TikTok đổi cách tính tiền → DỪNG cả phần TikTok, không ghi đơn nào của báo cáo đó. */
   function kiemTuKiem(dcn) {
     var ds = (dcn && dcn.loiTuKiem) || [];
     if (!ds.length) return;

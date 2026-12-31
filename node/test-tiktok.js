@@ -35,6 +35,9 @@ const FILE = {
   SHOPEE: path.join(DAU_VAO, 'Order.toship.20260807_20260906.xlsx'),
   // MẪU XUẤT 12/2026 (2.10.1): cùng nút "Xuất" trên Seller Center, TikTok trả file khác — tên `onhold_…`, sheet tiếng Anh.
   MOI: path.join(D_TT, 'onhold_20261218070815(UTC+7).xlsx'),                              // máy người dùng 18/12 — 2.10.0 chặn cả lượt
+  PHI_DUONG: path.join(D_TT, 'onhold_20261229104304(UTC+7).xlsx'),                       // 29/12 — 1 đơn "Tổng phí" dương, 2.10.1 dừng cả báo cáo
+  TNDN: path.join(D_TT, 'onhold_20261231071027(UTC+7).xlsx'),                            // 31/12 — cột thuế đổi tên TNCN → TNCN/TNDN
+  BU: path.join(D_TT, 'onhold_20261231071918(UTC+7).xlsx'),                              // file bù 29–30/12
   CU12: path.join(D_TT, 'Onhold-unsettled-orders-2026_12_09-2026_12_11(UTC+7).xlsx')       // mẫu cũ cuối cùng (đã bớt/thêm cột), 2.10.0 chạy được
 };
 const TEN_SO = 'THÁNG-9-2026-KINH-DOANH-POB';
@@ -420,7 +423,7 @@ function soKhac(a, b) { return [...new Set(Object.keys(a).concat(Object.keys(b))
     return 'dòng 6 → 2026-09-15 · ô A sổ giờ Mỹ hiện 2026-09-16 (ngày chạy) · ' + am;
   });
 
-  await test('TT-05', 'TỰ KIỂM bằng bốn số THÀNH PHẦN (ròng hoàn tiền, đổi dấu — từ 19/9 chỉ để đối chiếu, KHÔNG ghi lên sổ): h − i − j − k = "Số tiền quyết toán ước tính" → 130/130 dòng; ĐƠN BÌNH THƯỜNG (không dấu bất thường nào) lệch ĐÚNG MỘT ĐỒNG → `kiemTuKiem` ném TU_KIEM_LECH, DỪNG cả phần TikTok, đơn đó không vào ĐƠN CHUẨN', async () => {
+  await test('TT-05', 'TỰ KIỂM bằng bốn số THÀNH PHẦN (ròng hoàn tiền, đổi dấu — từ 19/9 chỉ để đối chiếu, KHÔNG ghi lên sổ): h − i − j − k = "Số tiền quyết toán ước tính" → 130/130 dòng; ĐƠN BÌNH THƯỜNG (không dấu bất thường nào) lệch MỘT ĐỒNG ở MỘT đơn → vẫn ghi, TÔ VÀNG (luật 31/12); lệch MỘT ĐỒNG ở quá 10% số đơn → `kiemTuKiem` ném TU_KIEM_LECH, DỪNG', async () => {
     const khop = (dt) => dt.filter((x) => x.H - x.I - x.J - x.K === x.Q).length;
     bang(khop(DCN.dongTho), 130, 'số dòng khớp');
     // Luật 16/9: đơn ĐÃ có cảnh báo thì tiền lệch chỉ thêm một câu Note; chỉ ĐƠN BÌNH THƯỜNG lệch mới DỪNG. Muốn chấm đúng vế "DỪNG" phải
@@ -432,13 +435,18 @@ function soKhac(a, b) { return [...new Set(Object.keys(a).concat(Object.keys(b))
     bang([donBt.length, kBt.loiTuKiem.length, khop(kBt.dongTho), kBt.don.length], [122, 0, 130, 129], 'đơn bình thường / lệch tự kiểm / dòng khớp / đơn ghi được');
     AT.kiemTuKiem(kBt);                                                   // không lệch một đồng nào thì KHÔNG được ném
     const maLech = donBt[0].maDon;
-    const bangLech = bangBt.map((h, i) => (i >= 5 && String(h[iMa]) === maLech ? h.map((v, j) => (j === iQt ? String(Number(v) + 1) : v)) : h));
-    const kLech = AT.docSeThanhToan(bangLech, { tenFile: 'A' });
-    bang([kLech.loiTuKiem.length, kLech.loiTuKiem.length ? kLech.loiTuKiem[0].maDon === maLech : null, kLech.don.some((d) => d.maDon === maLech)],
-      [1, true, false], 'đơn bình thường lệch 1 đồng');
+    const lechO = (ds) => bangBt.map((h, i) => (i >= 5 && ds.indexOf(String(h[iMa])) >= 0 ? h.map((v, j) => (j === iQt ? String(Number(v) + 1) : v)) : h));
+    const k1 = AT.docSeThanhToan(lechO([maLech]), { tenFile: 'A' }), d1 = k1.don.filter((d) => d.maDon === maLech)[0];
+    AT.kiemTuKiem(k1);
+    bang([k1.loiTuKiem.length, k1.don.length, d1.canhBao.length, /không khớp phép tự kiểm/.test(d1.canhBao[0])], [0, 129, 1, true], 'một đơn lệch 1 đồng');
+    // Ngưỡng trên 129 đơn = 12: 12 đơn lệch còn ghi, 13 đơn là dừng. Lấy đơn một dòng để mỗi đơn lệch đúng 1 đ.
+    const ma1 = donBt.filter((d) => d.dong.length === 1).map((d) => d.maDon);
+    AT.kiemTuKiem(AT.docSeThanhToan(lechO(ma1.slice(0, 12)), { tenFile: 'A' }));
+    const kLech = AT.docSeThanhToan(lechO([maLech].concat(ma1.filter((m) => m !== maLech)).slice(0, 13)), { tenFile: 'A' });
+    bang([kLech.loiTuKiem.length, kLech.don.some((d) => d.maDon === maLech)], [13, false], '13 đơn lệch 1 đồng');
     let eL = null;
     try { AT.kiemTuKiem(kLech); } catch (x) { eL = x; }
-    dung(eL && eL.maKeodon === 'TU_KIEM_LECH' && /KHÔNG ghi đơn nào/.test(eL.message) && eL.message.indexOf(maLech) >= 0,
+    dung(eL && eL.maKeodon === 'TU_KIEM_LECH' && /KHÔNG ghi đơn nào/.test(eL.message) && eL.message.indexOf(kLech.loiTuKiem[0].maDon) >= 0,
       'lệch 1 đồng phải ném TU_KIEM_LECH: ' + (eL ? eL.message.slice(0, 140) : 'KHÔNG ném'));
     const sai = (bangVao, moc, thay) => { const L = napLoiSua('adapters/AdapterTikTok.gs', moc, thay); return { L: L, k: L.AdapterTikTok.docSeThanhToan(bangVao, { tenFile: 'A' }) }; };
     const am1 = await doiChungAm(async () => {
@@ -454,7 +462,7 @@ function soKhac(a, b) { return [...new Set(Object.keys(a).concat(Object.keys(b))
       try { x.L.AdapterTikTok.kiemTuKiem(x.k); } catch (e) { return [e.maKeodon + ': bắt ' + x.k.loiTuKiem.length + ' đơn bình thường · ' + e.message.slice(0, 70)]; }
       return [];
     }, 'quên đổi dấu giảm giá người bán → đơn bình thường phải bị bắt, DỪNG');
-    return '130/130 dòng · ' + donBt.length + ' đơn bình thường, lệch 1 đồng ở một đơn → TU_KIEM_LECH\n        · ' + am1 + '\n        · ' + am2 + '\n        · ' + am3;
+    return '130/130 dòng · ' + donBt.length + ' đơn bình thường, lệch 1 đồng: 1–12 đơn ghi + vàng, 13 đơn → TU_KIEM_LECH\n        · ' + am1 + '\n        · ' + am2 + '\n        · ' + am3;
   });
 
   await test('TT-16', 'file đổi thứ tự cột (đảo ngược 76 cột từ dòng 5) → ĐƠN CHUẨN y hệt nhờ tra theo tiêu đề', async () => {
@@ -1221,6 +1229,114 @@ function soKhac(a, b) { return [...new Set(Object.keys(a).concat(Object.keys(b))
       return x && x.maKeodon === 'THA_NHAM_SAN' ? ['THẢ NHẦM SÀN — chặn cả Shopee'] : [];
     }, 'không có dấu hiệu phụ (kiểu 2.10.0)');
     return 'mã 1, TikTok THIEU_COT, Shopee gửi ' + goiShopee + ' gói, báo cáo nằm nguyên · ' + am;
+  });
+
+  console.log('\n--- PHÍ DƯƠNG DO SHIP + ĐỔI TÊN CỘT THUẾ (2.10.2) ---');
+
+  const moBang = (tep) => { const w = TT.moWorkbook(tep); return w.bang(w.tenSheet[0]); };
+  const docKiem = (L, b) => { const k = L.AdapterTikTok.docSeThanhToan(b, { tenFile: 't' }); L.AdapterTikTok.kiemTuKiem(k); return k; };
+  const maLoi = (fn) => { try { fn(); return 'KHÔNG NÉM'; } catch (e) { return e.maKeodon || e.message; } };
+  /** Tổng quyết toán cộng thẳng từ bảng thô, độc lập với adapter. */
+  const tongQ = (b) => { const i = b[4].indexOf('Số tiền quyết toán ước tính'); return b.slice(5).reduce((s, h) => s + Number(h[i] || 0), 0); };
+  const tongH = (k) => k.don.reduce((s, d) => s + d.tien.H, 0);
+
+  await test('TT-65', 'FILE THẬT 29/12 (một đơn "Tổng phí" DƯƠNG do khách trả ship): đọc đủ 78 đơn, không đơn vàng, một dòng nhật ký; đảo dấu cả cột phí / thuế dương → vẫn DỪNG, lệch 1 đ ở một đơn → tô vàng; phí dương không do ship → ghi + tô vàng', async () => {
+    const b = moBang(FILE.PHI_DUONG), k = docKiem(lop, b);
+    bang([k.soDongDoc, k.don.length, k.loiTuKiem.length, k.don.filter((d) => d.canhBao.length).length, tongH(k)], [78, 78, 0, 0, tongQ(b)], 'đọc');
+    dung(k.thongBao.length === 1 && /^1 đơn có "Tổng phí" DƯƠNG/.test(k.thongBao[0]), 'nhật ký: ' + k.thongBao);
+    const cot = (t) => b[4].indexOf(t);
+    const iPhi = cot('Tổng phí'), iShip = cot('Phí vận chuyển ước tính của người bán');
+    const doi = (f) => b.map((h, i) => (i >= 5 ? f(h.slice()) : h));
+    const laDuong = (h) => Number(h[iPhi]) > 0;
+    bang(docKiem(lop, doi((h) => { if (laDuong(h)) h[iPhi] = String(Number(h[iPhi]) + 1); return h; })).don.filter((d) => d.canhBao.length).length, 1, 'lệch 1 đ ở chính đơn phí dương → vàng');
+    bang(maLoi(() => docKiem(lop, doi((h) => { h[iPhi] = String(-Number(h[iPhi])); return h; }))), 'TU_KIEM_LECH', 'đảo dấu cả cột phí');
+    bang(maLoi(() => docKiem(lop, doi((h) => { const j = cot('Thuế GTGT do TikTok Shop khấu trừ'); h[j] = String(-Number(h[j])); return h; }))), 'TU_KIEM_LECH', 'thuế dương');
+    const kV = docKiem(lop, doi((h) => { if (laDuong(h)) h[iShip] = '0'; return h; }));
+    bang([kV.don.length, kV.don.filter((d) => d.canhBao.some((c) => /khoản CỘNG/.test(c))).length, kV.thongBao.length], [78, 1, 0], 'phí dương không do ship');
+    const X = dungSim({});
+    const vh = dungVh(X.sim, { tiktok: [FILE.PHI_DUONG] });
+    const r = await chayTT(X.sim, vh);
+    dung(!r.e && /GHI THÊM 78 đơn/.test(r.ra), 'ghi sổ: ' + (r.e ? r.e.message : r.ra.slice(-600)));
+    bang(k.don.filter((d) => { const s = dongCua(X.ss, d.maDon); return !s || s.H !== d.tien.H || ![s.I, s.J, s.K].every(laTrong); }).length, 0, 'đơn sai trên sổ');
+    X.sim.thaoGo();
+    const am = await doiChungAm(async () => {
+      const L = napLoiSua('adapters/AdapterTikTok.gs', [['|| t.I < 0 || t.K < 0;', '|| t.I < 0 || t.J < 0 || t.K < 0;'], ['Math.max(1, Math.floor(soDon * 0.1))', '0']]);
+      return maLoi(() => docKiem(L, b)) === 'TU_KIEM_LECH' ? ['TU_KIEM_LECH như máy người dùng'] : [];
+    }, 'luật "phí dương là dừng" của 2.10.1');
+    return '78 đơn, H = Σ quyết toán, ghi sổ giả lập đủ · ' + am;
+  });
+
+  await test('TT-66', 'FILE THẬT 31/12 (cột "Thuế TNCN…" đổi thành "Thuế TNCN/TNDN…"): nhận bằng bí danh, đủ 27 đơn, không nhắc cột lạ; báo cáo B cùng bí danh; thả CẢ BA file 29/12 + 31/12 + file bù 29–30/12 một lượt → ghi đủ, đơn trùng lấy file tải sau', async () => {
+    const b = moBang(FILE.TNDN), nd = AT.nhanDien(['Unsettled order and adjustment'], () => b, path.basename(FILE.TNDN));
+    bang([nd.loai, nd.thieuCot, nd.canhBao], ['TIKTOK_SE_THANH_TOAN', [], []], 'nhận diện');
+    const k = docKiem(lop, b);
+    bang([k.soDongDoc, k.don.length, k.don.filter((d) => d.canhBao.length).length, tongH(k)], [27, 27, 0, tongQ(b)], 'đọc');
+    bang(AT.HO_SO.TIKTOK_DA_QUYET_TOAN.bi_danh, AT.HO_SO.TIKTOK_SE_THANH_TOAN.bi_danh, 'bí danh A và B');
+    const ma = {};
+    [moBang(FILE.PHI_DUONG), b, moBang(FILE.BU)].forEach((x) => docKiem(lop, x).don.forEach((d) => { ma[d.maDon] = d.tien.H; }));   // file sau đè file trước
+    const X = dungSim({});
+    const vh = dungVh(X.sim, { tiktok: [FILE.PHI_DUONG, FILE.TNDN, FILE.BU] });
+    const r = await chayTT(X.sim, vh);
+    dung(!r.e && r.ra.indexOf('GHI THÊM ' + Object.keys(ma).length + ' đơn') >= 0, 'ghi sổ: ' + (r.e ? r.e.message : r.ra.slice(-600)));
+    bang(Object.keys(ma).filter((m) => { const s = dongCua(X.ss, m); return !s || s.H !== ma[m]; }).length, 0, 'đơn sai trên sổ');
+    X.sim.thaoGo();
+    const am = await doiChungAm(async () => {
+      const L = napLoiSua('adapters/AdapterTikTok.gs', "['Thuế TNCN/TNDN do TikTok Shop khấu trừ']", '[]');
+      return L.AdapterTikTok.nhanDien(['x'], () => b, 'onhold').canhBao.filter((x) => /Thuế TNCN\/TNDN/.test(x));
+    }, 'không có bí danh');
+    return '27 đơn; ba file một lượt ' + Object.keys(ma).length + ' đơn · ' + am;
+  });
+
+  await test('TT-67', 'CHỊU LỖI, chạy trên MỌI file thật: mất hết cột phụ (thuế, doanh thu, ngày, ID SKU) / đổi tên nhẹ từng cột cần dùng / đổi chữ "Đơn hàng" / thêm dòng điều chỉnh để trống ô → vẫn ra ĐỦ đơn ĐỦ tiền; cột trông giống mà khác nghĩa thì KHÔNG nhận', async () => {
+    const ds = [FILE.CU12, FILE.MOI, FILE.PHI_DUONG, FILE.TNDN, FILE.BU];
+    const PHU = AT.HO_SO.TIKTOK_SE_THANH_TOAN.van_tay.cot_phu.concat(['Thuế TNCN/TNDN do TikTok Shop khấu trừ']);
+    const tien = (k) => JSON.stringify(k.don.map((d) => [d.maDon, d.tien.H, d.dong.map((x) => [x.tenListing, x.tenPhanLoai, x.soLuong])]).sort());
+    const doiCot = (b, cu, moi) => b.map((h, i) => (i === 4 ? h.map((t) => (t === cu ? moi : t)) : h));
+    const DOI = [['Số tiền quyết toán ước tính', 'Số tiền quyết toán (ước tính) VND'], ['Tên sản phẩm', 'Tên sản phẩm TikTok'], ['Lý do chưa quyết toán', 'Lý do chưa được quyết toán'],
+      ['Tổng phụ trước giảm giá', 'Tổng phụ trước khi giảm giá'], ['Tổng phí', 'Tổng phí (VND)'], ['Số lượng', 'Số lượng SKU'], ['Loại giao dịch', 'Loại giao dịch mới']];
+    let dem = 0;
+    ds.forEach((f) => {
+      const ten = path.basename(f), b = moBang(f), goc = tien(docKiem(lop, b)), n = docKiem(lop, b).don.length;
+      const bo = b[4].map((t, j) => (PHU.indexOf(t) >= 0 ? j : -1)).filter((j) => j >= 0);
+      const kBo = docKiem(lop, b.map((h, i) => (i >= 4 ? h.filter((v, j) => bo.indexOf(j) < 0) : h)));
+      bang([tien(kBo) === goc, bo.length >= 5], [true, true], ten + ' mất cột phụ');
+      DOI.forEach((x) => {
+        const b2 = doiCot(b, x[0], x[1]), nd = AT.nhanDien(['Sheet lạ'], () => b2, ten);
+        bang([nd.loai, nd.thieuCot, nd.canhBao.some((c) => c.indexOf('TỰ NHẬN') >= 0), tien(docKiem(lop, b2)) === goc], ['TIKTOK_SE_THANH_TOAN', [], true, true], ten + ' đổi tên ' + x[0]);
+        dem++;
+      });
+      const kLoai = docKiem(lop, b.map((h, i) => (i >= 5 ? h.map((v) => (v === 'Đơn hàng' ? 'Đơn bán' : v)) : h)));
+      bang([tien(kLoai) === goc, kLoai.canhBao.length], [true, 1], ten + ' đổi chữ Đơn hàng');
+      const dc = b[4].map(() => ''); dc[0] = 'Điều chỉnh'; dc[1] = '999999999999999999'; dc[3] = '-5000';
+      const bDc = b.concat([dc]).map((h, i) => (i === 2 ? [h[0], String(Number(h[1]) + 1)].concat(h.slice(2)) : h));
+      const kDc = docKiem(lop, bDc);
+      bang([tien(kDc) === goc, kDc.boQua.length, kDc.don.length], [true, 1, n], ten + ' dòng điều chỉnh trống ô');
+    });
+    const bM = moBang(FILE.TNDN);
+    [['Số lượng', 'Số lượng hoàn'], ['Tổng phụ trước giảm giá', 'Tổng phụ sau giảm giá mới'], ['Tên SKU', 'ID SKU mới']].forEach((x) => {
+      bang(maLoi(() => docKiem(lop, doiCot(bM, x[0], x[1]))), 'THIEU_COT', x[0] + ' → ' + x[1] + ' phải KHÔNG nhận');
+    });
+    bang(maLoi(() => docKiem(lop, bM.slice(0, -1))), 'DOC_HUT', 'cắt mất một dòng');
+    const am = await doiChungAm(async () => {
+      const L = napLoiSua('adapters/AdapterTikTok.gs', 'hs.do_ten_gan === false', 'true');
+      return maLoi(() => docKiem(L, doiCot(bM, DOI[0][0], DOI[0][1]))) === 'THIEU_COT' ? ['THIEU_COT'] : [];
+    }, 'tắt tự nhận tên gần giống');
+    return ds.length + ' file thật · ' + dem + ' phép đổi tên cột · ' + am;
+  });
+
+  await test('TT-68', 'MỘT FILE HỎNG + HAI FILE TỐT cùng lượt → ghi đủ hai file tốt, mã 1, màn hình nêu đúng file hỏng, file hỏng nằm nguyên, file tốt sang "đã xử lý"; bấm lại không ghi trùng', async () => {
+    const hong = ghiXlsx(moBang(FILE.TNDN).map((h, i) => (i === 4 ? h.map((t) => (t === 'Số lượng' ? 'Qty' : t)) : h)), 'Unsettled order and adjustment', 'onhold_20270101000000(UTC+7).xlsx');
+    const X = dungSim({});
+    const vh = dungVh(X.sim, { tiktok: [FILE.PHI_DUONG, hong, FILE.MOI] });
+    const r = await chayTT(X.sim, vh);
+    dung(!r.e && /GHI THÊM 114 đơn/.test(r.ra) && /LỖI FILE onhold_20270101000000/.test(r.ra) && /"Số lượng"/.test(r.ra), 'màn hình: ' + (r.e ? r.e.message : r.ra.slice(-900)));
+    dung(/kq\.ma = fileLoi\.length \? 1 : 0/.test(fs.readFileSync(path.join(__dirname, 'chay-tiktok.js'), 'utf8')), 'mã thoát');
+    const con = () => fs.readdirSync(path.join(vh.tha, 'TikTok Shop')).filter((f) => /\.xlsx$/.test(f));
+    bang(con(), [path.basename(hong)], 'file nằm lại');
+    const r2 = await chayTT(X.sim, vh);
+    dung(r2.e && r2.e.maKeodon === 'THIEU_COT', 'chỉ còn file hỏng thì phải báo lỗi: ' + (r2.e && r2.e.message));
+    X.sim.thaoGo();
+    return '78 + 36 = 114 đơn ghi, file hỏng nằm lại';
   });
 
   RAC.forEach((d) => { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* thư mục tạm */ } });

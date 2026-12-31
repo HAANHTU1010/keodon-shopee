@@ -661,7 +661,10 @@ async function chayVanHanhGoogle(cv, cfg, thoiDiem, ngayGhi) {
     const dongRunXong = dongRunTuKetQua(run, kq);
     console.log('\n' + dongRunXong);
     ghiLogGoogle(fileLog, tieuDeLog + ' · file: ' + (kq.tenFile || ''), [dongRunXong, ''].concat(d), canhBao, loi, null);
-    if (maTT === 1) console.log('\nCHÚ Ý: phần TikTok Shop ở trên KHÔNG xong — đọc dòng "LỖI TIKTOK SHOP".');
+    if (maTT === 1) {
+      console.log(tkTT ? '\nCHÚ Ý: TikTok Shop đã ghi các báo cáo đọc được, còn báo cáo CHƯA ghi — đọc dòng "LỖI FILE" ở trên.'
+        : '\nCHÚ Ý: phần TikTok Shop ở trên KHÔNG xong — đọc dòng "LỖI TIKTOK SHOP".');
+    }
     return (loi.length || maTT === 1) ? 1 : 0;
   } catch (e) {
     // D-46: câu lỗi (kể cả mã HTTP thật) phải vào nhật ký, không chỉ trôi qua màn hình rồi mất.

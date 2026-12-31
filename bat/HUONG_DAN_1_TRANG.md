@@ -109,7 +109,9 @@ Tool ghi vào sheet **`TikTok Shop`**. **Không nhập tay vào sheet `Tiktok` �
 | `… ĐƠN CẦN SOÁT TAY` | Không phải lỗi. Đơn hủy / hoàn / chưa chốt tiền đã được ghi và **tô vàng**; đọc cột `Note` rồi sửa tay mấy dòng đó |
 | `BỎ QUA … ĐƠN KHÔNG PHẢI ĐƠN BÁN` | Giao dịch không phải đơn hàng (tiền quảng cáo, điều chỉnh…) — không có tên hàng nên không ghi được thành dòng |
 | `KHÔNG CÓ FILE MỚI` | Chưa thả file, hoặc file lần trước đã sang `đã xử lý` |
-| `TU_KIEM_LECH` | Các cột tiền trong báo cáo không cộng ra đúng `Số tiền quyết toán ước tính` (TikTok có thể đã đổi cách ghi) — tool **không ghi đơn TikTok nào**. Gửi file cho người phụ trách, trong lúc chờ nhập tay như cũ |
+| `TU_KIEM_LECH` | **Nhiều đơn** có các cột tiền không cộng ra đúng `Số tiền quyết toán ước tính` (TikTok có thể đã đổi cách ghi) — tool **không ghi đơn nào của file đó**. Gửi file cho người phụ trách. Chỉ lệch vài đơn thì tool vẫn ghi và tô vàng các đơn đó |
+| `LỖI FILE … — KHÔNG ghi file này` | Một file TikTok đọc không được, **các file khác vẫn đã ghi**. File lỗi nằm nguyên trong thư mục — gửi file đó cho người phụ trách |
+| `TikTok đổi tên cột … tool TỰ NHẬN` | Không phải lỗi, tool vẫn ghi. Chụp màn hình báo người phụ trách khi tiện |
 | `THẢ NHẦM SÀN` | Báo cáo TikTok nằm trong thư mục gian Shopee, hoặc file Shopee nằm trong thư mục `TikTok Shop`. Chuyển file về đúng chỗ rồi bấm lại. Tool chưa ghi gì |
 | `LỖI TIKTOK SHOP: …` | Phần TikTok không xong nhưng **bốn gian Shopee vẫn chạy bình thường**. Đọc câu sau dấu hai chấm; file TikTok nằm nguyên trong thư mục để bấm lại |
 | `THIẾU … cột bắt buộc` | TikTok đổi tên cột trong file xuất. Báo người phụ trách, đừng tự sửa |

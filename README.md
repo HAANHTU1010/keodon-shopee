@@ -379,6 +379,14 @@ dòng đó là sinh ra ca mất đơn mà không ai biết — file đã đi kh�
   hồ sơ trong `src/adapters/AdapterTikTok.gs` (file này CHỈ chạy trên máy — không nằm trong dấu vân tay, KHÔNG phải Deploy Google), nâng
   `version` (nút 2 chỉ cập nhật khi số tăng) rồi đẩy `main`. Bài TT-60…TT-64. Hồ sơ KHÔNG được mang RegExp (test sao chép hồ sơ bằng JSON —
   RegExp mất, phép chấm ném lỗi và đối chứng âm "đạt" sai lý do); `doiChungAm` nay để lỗi "mốc đối chứng âm" làm bài HỎNG.
+- **"Tổng phí" DƯƠNG + cột thuế đổi tên (31/12/2026, sửa ở 2.10.2)** — (1) khách tự trả ship thì TikTok tạm cộng khoản đó vào `Phí vận chuyển ước tính của
+  người bán`; đơn giá thấp mà ship cao thì Tổng phí > 0. 2.10.1 coi phí dương là bất thường → `TU_KIEM_LECH` dừng cả báo cáo vì một đơn. Nay phí dương mà
+  tự kiểm KHỚP thì ghi: do ship → một dòng nhật ký; không do ship → tô vàng + Note.
+  (2) `Thuế TNCN do TikTok Shop khấu trừ` → `Thuế TNCN/TNDN do…`: thêm vào `BI_DANH_CHUNG` (dùng cho cả báo cáo A và B). Bài TT-65, TT-66.
+- **Chịu lỗi (2.10.2, chủ dự án yêu cầu 31/12: "file nào cũng chạy được")** — thiếu `cot_phu` (thuế, doanh thu, ngày tạo, ID SKU) → nhắc, vẫn ghi; cột cần
+  dùng đổi tên nhẹ → `doTenGan` tự nhận (một cột lạ duy nhất, giống ≥ 0,75, không khác chữ đổi nghĩa); lệch tự kiểm ≤ 10% số đơn (tối thiểu 1) → ghi +
+  tô vàng, nhiều hơn → `TU_KIEM_LECH` dừng; giao dịch điều chỉnh để trống ô → bỏ đúng dòng đó; một file hỏng không chặn file tốt cùng lượt (mã 1, file
+  hỏng nằm lại). Vẫn DỪNG: mất hẳn cột tên hàng / số lượng / tiền, đọc hụt dòng, mã đơn thành số. Bài TT-67, TT-68.
 - **`<dimension>` của cả ba loại file TikTok SAI** (`A1:BX6` cho 135 dòng…). SheetJS tin nó và đọc hụt, im lặng. `chay-tiktok.js`
   `bangDayDu` dò lại vùng từ ô; đối chiếu: A ô "Tổng số giao dịch", B sheet "Báo cáo" (hai ô tổng), C số dòng ≥ vùng khai — lệch là dừng.
 - **Tiền ghi lên sổ — chủ dự án chốt 19/9 (2.8.1)**: H `Tổng Tiền SP` = Σ `Số tiền quyết toán ước tính` các dòng của đơn (cột E của báo cáo

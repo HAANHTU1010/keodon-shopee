@@ -231,7 +231,9 @@ async function chayTikTok(o) {
   noi('');
   noi('--- TIKTOK SHOP (thư mục "' + path.basename(thuMuc) + '") ---');
   const dsA = [], dsC = [];
+  const fileLoi = [];                               // báo cáo đọc không được — nằm lại, KHÔNG chặn các báo cáo tốt cùng lượt (2.10.2)
   for (const f of xlsxTrong(thuMuc)) {
+   try {
     const tep = path.join(thuMuc, f);
     const wb = moWorkbook(tep);
     const nd = AT.nhanDien(wb.tenSheet, wb.bang, f);
@@ -245,6 +247,7 @@ async function chayTikTok(o) {
       noi('File ' + f + ': ' + nd.hoSo.ten_bao_cao + ' — bản này KHÔNG dùng file này (cột Ngày là ngày chạy tool, như Shopee). File nằm nguyên chỗ cũ — rút ra khỏi thư mục.');
     } else if (nd.loai === 'TIKTOK_SE_THANH_TOAN') {
       const dcn = AT.docSeThanhToan(wb.bang(nd.tenSheet), { tenFile: f });
+      AT.kiemTuKiem(dcn);                            // lệch tiền HÀNG LOẠT → không dùng báo cáo này
       dsA.push({ f, tep, nd, dcn, tai: msGioVN(dcn.thoiGianTai) });
     } else if (nd.loai === 'TIKTOK_ORDER_EXPORT') {
       const c = AT.docOrderExport(wb.bang(nd.tenSheet), { tenFile: f }, wb.dongKhai(nd.tenSheet));
@@ -265,7 +268,15 @@ async function chayTikTok(o) {
         'tạo dòng từ nó. File nằm nguyên chỗ cũ — rút ra khỏi thư mục để khỏi nhắc lại.');
     }
     nd.canhBao.forEach((c) => noi('  ! ' + f + ': ' + c));
+   } catch (eF) {
+    fileLoi.push({ f, e: eF });
+   }
   }
+  if (fileLoi.length && !dsA.length) {
+    fileLoi.slice(1).forEach((x) => noi('  ! File ' + x.f + ': ' + x.e.message));
+    throw fileLoi[0].e;
+  }
+  fileLoi.forEach((x) => noi('LỖI FILE ' + x.f + ' — KHÔNG ghi file này, file nằm nguyên chỗ cũ; các báo cáo khác vẫn ghi: ' + x.e.message));
   if (!dsA.length) {
     noi('Không có báo cáo "Sẽ thanh toán" (onhold_… hoặc Onhold-unsettled-orders…) nào — TikTok chưa ghi gì. Tool chỉ ghi từ báo cáo đó; file khác nằm nguyên chỗ cũ.');
     ghiLog(fileLog, ['KÉO ĐƠN TIKTOK SHOP — ' + lop.Utils.dinhDangNgayGio(gioVN)].concat(dong));
@@ -306,7 +317,6 @@ async function chayTikTok(o) {
     }
     d.canhBao.forEach((c) => noi('  ! ' + c));
     d.thongBao.forEach((c) => noi('  · ' + c));
-    AT.kiemTuKiem(d);                                // lệch tự kiểm một đồng → DỪNG cả phần TikTok, không ghi đơn nào
     d.don.forEach((z) => { if (daNhan[z.maDon]) { trungFile++; return; } daNhan[z.maDon] = 1; don.push(z); });
     d.boQua.forEach((z) => { if (!daNhan[z.maDon] && !boQua.some((b) => b.maDon === z.maDon)) boQua.push(z); });
   });
@@ -478,7 +488,8 @@ async function chayTikTok(o) {
     canhBao.slice(0, 20).forEach((c) => noi('  ! ' + web.chePhu(c)));
     noi(kqGhi ? dongRunTuKetQua(run, Object.assign({}, kqGhi, { thongKe: kq.thongKe, banDung: web.banDungWebApp }))
       : dongRun(Object.assign({}, run, { banDung: web.banDungWebApp, ghi: 0, boQua: kq.thongKe.donDaCo, vang: 0 })));
-    kq.ma = 0;
+    if (fileLoi.length) noi('CHÚ Ý: còn ' + fileLoi.length + ' báo cáo CHƯA ghi được: ' + fileLoi.map((x) => x.f).join(', ') + ' — gửi file cho người phụ trách.');
+    kq.ma = fileLoi.length ? 1 : 0;
     return kq;
   } catch (e) {
     const cau = web.chePhu(e && e.message ? e.message : String(e));

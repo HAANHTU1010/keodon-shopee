@@ -394,7 +394,7 @@ DS_CHO.push(() => testCho('DG-14', 'GÓI macOS: đúng hình dạng riêng (4 n�
   dung(!fs.existsSync(path.join(goi, 'Cấu hình', 'node-portable')), 'gói Mac KHÔNG được kèm node-portable (bản .exe của Windows)');
   // Node xách tay cho Mac: có bản nào trên máy dựng thì gói phải mang bản đó, và binary phải chạy được (bit x).
   for (const kt of DG.KIEN_TRUC_MAC) {
-    const co = fs.existsSync(path.join('E:/CODE/BAN HANG/03_VAN_HANH/Cấu hình', 'node-portable-mac-' + kt, 'bin', 'node'));
+    const co = fs.existsSync(path.join(__dirname, '..', '..', '..', '03_VAN_HANH', 'Cấu hình', 'node-portable-mac-' + kt, 'bin', 'node'));
     const trongGoi = path.join(goi, 'Cấu hình', 'node-portable-mac-' + kt, 'bin', 'node');
     if (co) {
       dung(fs.existsSync(trongGoi), 'máy dựng có node-portable-mac-' + kt + ' mà gói không mang theo → user Mac phải tự cài Node');
